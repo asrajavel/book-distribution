@@ -137,6 +137,7 @@ create policy read on books  for select to authenticated using (true);
 
 create policy read on places for select to authenticated using (true);
 create policy add  on places for insert to authenticated with check (true);
+create policy rename on places for update to authenticated using ((select private.is_admin()));
 
 create policy read   on events for select to authenticated using (private.can_see_event(id));
 create policy edit   on events for update to authenticated using (private.is_host(id));
@@ -315,7 +316,7 @@ revoke all on all functions in schema public, private from public, anon, authent
 
 grant select (id, name, photo, approved, guest) on people      to authenticated;  -- phone and email stay private
 grant select                        on books            to authenticated;
-grant select, insert (name, lat, lng) on places         to authenticated;
+grant select, insert (name, lat, lng), update (name) on places to authenticated;
 grant select, delete, update (date, place_id) on events to authenticated;
 grant select, delete, insert (event_id, person_id), update (hours) on event_volunteers to authenticated;
 grant select, delete                on entries          to authenticated;

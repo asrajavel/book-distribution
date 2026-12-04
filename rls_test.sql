@@ -31,6 +31,9 @@ begin
   if n <> 1 then raise exception 'qty 0 line should be dropped, got % lines', n; end if;
   begin ev := start_event(current_date, pl, '{}'); raise exception 'second open event allowed';
   exception when unique_violation then null; end;
+  update places set name = 'T Renamed' where id = pl;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'non-admin renamed a place'; end if;
   delete from event_volunteers where event_id = ev and person_id = a;
   get diagnostics n = row_count;
   if n <> 0 then raise exception 'host removed self'; end if;
@@ -90,6 +93,11 @@ begin
   if n <> 2 then raise exception 'admin sees % of 2 events', n; end if;
   select count(*) into n from audit_log where table_name = 'entry_lines';
   if n = 0 then raise exception 'audit empty'; end if;
+  update places set name = 'T Renamed' where id = pl;
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'admin could not rename a place'; end if;
+  begin update places set lat = 0 where id = pl; raise exception 'admin moved a place';
+  exception when insufficient_privilege then null; end;
 
   -- A deletes the entry; audit keeps it
   perform set_config('request.jwt.claims', json_build_object('sub', ua, 'email', 't_a@x.test', 'role', 'authenticated')::text, true);

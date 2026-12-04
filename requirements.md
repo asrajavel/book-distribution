@@ -80,8 +80,10 @@ The books are the temple's list (WYBM2026 sheet), with prices and extra titles f
 ## 3. Admin
 
 - **Admin tab (admins only):** Map, People (requests at the top with Approve / Reject; a count badge
-  on the Admin tab while any wait; then everyone with phone and email, tagged Admin or Guest), and Events: every event by everyone, newest first,
+  on the Admin tab while any wait; then everyone with phone and email, tagged Admin or Guest), Places, and Events: every event by everyone, newest first,
   rows like History (open events tagged); tap to see the event (view only unless you are its host).
+- **Places:** every place A to Z with search, its events and books; a "Download all" button beside search downloads them as CSV (name, latitude, longitude, events, books); the pencil renames it (popup with a small map of where it is; names stay unique).
+  Only admins rename. The pin can't be moved.
 - **Map:** a circle per place, larger for more books, with period filter
   (today, this week, all) above the map; the map fills the rest of the screen. The real app uses the city's actual map.
 - Apart from admins, nobody sees events they were not on. Others don't see an event while it is open.
@@ -98,7 +100,7 @@ The books are the temple's list (WYBM2026 sheet), with prices and extra titles f
 - Checks across events (a volunteer on someone's open event can still start their own, or be on two at once).
 - Google Places lookup for place names.
 - A RARE tag with a language dropdown per book (rare books stay under "More books").
-- Renaming or merging places.
+- Merging places and moving a place's pin.
 - Storing the volunteer's GPS point on each entry or event, and tracking in the background.
 - Play Store, App Store and sideloaded APKs (the installed web app covers Android and iPhone).
 

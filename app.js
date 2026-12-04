@@ -79,6 +79,7 @@ const ICON = {
   add: '<svg viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.500 3.500 5v13.500C7 18 10 18.500 12 20c2-1.500 5-2 8.500-1.500V5C17 4.500 14 5 12 6.500zM12 6.500V20"/></svg>',
   event: '<svg viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>',
   past: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  download: '<svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
   edit: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
   admin: '<svg viewBox="0 0 24 24"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg>',
   ok: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',
@@ -241,6 +242,17 @@ function placeRows() {
       <div class="info"><div class="name">${esc(p.name)}</div></div><div class="end muted num">${withDist ? far(metres(S.here, p)) : ""}</div></button></li>`);
   return rows.join("") || `<li class="empty">No place found</li>`;
 }
+function placeStats() {
+  const st = new Map(D.places.map(p => [p.id, { ev: 0, n: 0 }]));
+  D.events.forEach(e => { const s = st.get(e.place_id); if (s) { s.ev++; s.n += tot(evLines(e)).n; } });
+  return st;
+}
+function adminPlaceRows() {
+  const st = placeStats();
+  const rows = [...D.places].sort((a, b) => a.name.localeCompare(b.name)).filter(p => matches(p.name, S.aq || "")).map(p =>
+    `<li class="row"><div class="info"><div class="name">${esc(p.name)}</div><div class="sub">${st.get(p.id).ev} event${st.get(p.id).ev === 1 ? "" : "s"} · ${booksN(st.get(p.id).n)}</div></div>${editBtn("rename", p.id, `Rename ${esc(p.name)}`)}</li>`);
+  return rows.join("") || `<li class="empty">No place found</li>`;
+}
 function peopleRows() {
   const q = S.uq || "", name = q.trim();
   const rows = [...D.active].filter(u => !pick.team.includes(u) && matches(D.people.get(u) || "", q)).map(u =>
@@ -340,8 +352,14 @@ const VIEWS = {
     bar: saveBar() }),
 
   admin: () => {
-    const tabs = `<div class="seg"><i class="cind" aria-hidden="true"></i>${[["map", "Map"], ["people", "People"], ["events", "Events"]].map(([v, l]) =>
+    const tabs = `<div class="seg"><i class="cind" aria-hidden="true"></i>${[["map", "Map"], ["people", "People"], ["places", "Places"], ["events", "Events"]].map(([v, l]) =>
       `<button type="button" data-act="atab" data-arg="${v}" aria-pressed="${v === S.adminTab}">${l}${v === "people" && D.reqs.length ? `<b class="badge" aria-label="${D.reqs.length} waiting">${D.reqs.length}</b>` : ""}</button>`).join("")}</div>`;
+    if (S.adminTab === "places") return { title: "Admin", me: true, body: tabs + `<div class="pickhead"><div class="srow"><label class="field" aria-label="Search places">${ICON.search}<input type="search" placeholder="Search" data-bind="aq" value="${esc(S.aq)}"></label>
+      <button class="btn soft csv" type="button" data-act="csv" >${ICON.download}Download all</button></div></div>
+      <ul class="list" id="ap-list">${adminPlaceRows()}</ul>` + (S.rn ? `<div class="modal"><div class="card" role="dialog" aria-label="Rename place"><h3>Rename place</h3>
+        <div class="map"><div class="lmap" id="map" style="height:min(55vh,440px)" role="img" aria-label="Where the place is"></div></div>
+        <label class="field">${ICON.pin}<input id="rn-name" data-bind="rn" value="${esc(S.rn.name)}" aria-label="Place name"></label>
+        <div class="two"><button class="btn soft" type="button" data-act="rnno">Cancel</button><button class="btn" type="button" data-act="rnyes">Save</button></div></div></div>` : "") };
     if (S.adminTab === "events") return { title: "Admin", me: true, body: tabs + (D.events.length ? evList(D.events) : EMPTY("No events yet")) };
     if (S.adminTab === "people") return { title: "Admin", me: true, body: tabs + (D.reqs.length ? `${sec("Requests")}<ul class="list">${D.reqs.map(p => `<li class="row">
         <div class="avatar">${face(p.name, p.photo)}</div><div class="info"><div class="name">${esc(p.name)}</div><div class="sub">${esc(p.phone)}</div><div class="sub" style="white-space:normal;overflow-wrap:anywhere">${esc(p.email)}</div></div>
@@ -371,6 +389,11 @@ function mountMap() {
   ro.observe(el); map.on("unload", () => ro.disconnect());
   // OpenStreetMap's own tiles: free, no key, and they label apartments and buildings (vector services drop those names).
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
+  if (S.rn) { // Admin Places rename popup: where the place is
+    const p = D.places.find(p => p.id === S.rn.id);
+    L.marker([p.lat, p.lng], { icon: L.divIcon({ className: "", html: MAPPIN("rpin"), iconSize: [30, 40], iconAnchor: [15, 40] }), interactive: false }).addTo(map);
+    return map.setView([p.lat, p.lng], 17);
+  }
   if (S.screen === "newplace") {
     const spin = L.divIcon({ className: "", html: MAPPIN("spin"), iconSize: [18, 24], iconAnchor: [9, 24] }); // saved places: the centre pin, smaller; tap one to use it instead of adding a duplicate
     D.places.forEach(p => L.marker([p.lat, p.lng], { icon: spin }).bindPopup(`<div class="usep"><b>${esc(p.name)}</b><button class="btn" type="button">Use</button></div>`, { closeButton: false, offset: [0, -18], maxWidth: 260, autoPanPadding: [12, 60] })
@@ -453,7 +476,7 @@ function render() {
 }
 // Phone back (Android swipe or button, iPhone edge swipe): closes a popup, else does what the screen's back button does.
 // One history entry stands for "somewhere to go back to"; on a main tab there is none, so back leaves the app.
-const backAct = () => S.leave ? ACTS.keep : S.del ? ACTS.delno : S.rej ? ACTS.rejno : S.acct ? ACTS.acctno : S.screen === "hours" && S.hrs.sure ? ACTS.unsure
+const backAct = () => S.leave ? ACTS.keep : S.del ? ACTS.delno : S.rej ? ACTS.rejno : S.rn ? ACTS.rnno : S.acct ? ACTS.acctno : S.screen === "hours" && S.hrs.sure ? ACTS.unsure
   : S.backTo ? ACTS.back : S.tab !== "add" ? () => toTab("add") : null; // like Android apps: other tabs go back to Distribute, then out
 // Leaving Edit entry or Edit event with changes asks first.
 const evKey = f => JSON.stringify([f.date, f.place_id, [...f.team].sort()]);
@@ -605,6 +628,22 @@ const ACTS = {
   hr: a => { const [u, d] = a.split(","); S.hrs.sure = false; S.hrs.h[u] = Math.max(0, (Number(S.hrs.h[u]) || 0) + Number(d) * 0.5); render(); },
   hours: () => { const ev = evOf(S.pv); S.hrs = { ev: ev.id, back: "pastev", gist: ev.gist || "", h: { ...ev.hours } }; go("hours"); },
   atab: a => { S.adminTab = a; render(); },
+  rename: id => { S.rn = { id: +id, name: D.places.find(p => p.id === +id).name }; render(); },
+  rnno: () => { S.rn = null; render(); },
+  csv: () => { // all places, A to Z
+    const st = placeStats(), cell = v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v;
+    const rows = [["Name", "Latitude", "Longitude", "Events", "Books"], ...[...D.places].sort((a, b) => a.name.localeCompare(b.name))
+      .map(p => [p.name.replace(/^[=+\-@]/, "'$&"), p.lat, p.lng, st.get(p.id).ev, st.get(p.id).n])]; // ' stops Excel running a name as a formula
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["﻿" + rows.map(r => r.map(cell).join(",")).join("\r\n")], { type: "text/csv" })); // BOM: Excel reads it as UTF-8
+    a.download = `places-${TODAY}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  },
+  rnyes: async () => {
+    const name = S.rn.name.trim();
+    if (!name) return toast("Name this place");
+    await q(sb.from("places").update({ name }).eq("id", S.rn.id));
+    S.rn = null; await load(); render(); toast("Renamed");
+  },
   period: a => { S.period = a; render(); },
   more: () => { pick.more = !pick.more; pick.seen = null; render(); },
   approve: async id => { await q(sb.rpc("approve", { p_person: +id })); await load(); render(); toast("Approved"); },
@@ -642,6 +681,8 @@ document.addEventListener("input", e => { // keep typed values without redrawing
   else if (bind === "h") S.hrs.h[el.dataset.u] = v;
   else if (bind === "gist") S.hrs.gist = v;
   else if (bind === "name") S.np.name = v;
+  else if (bind === "rn") S.rn.name = v;
+  else if (bind === "aq") { S.aq = v; $("ap-list").innerHTML = adminPlaceRows(); }
   else if (bind === "date") pick.date = v;
 });
 
