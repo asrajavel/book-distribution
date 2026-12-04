@@ -141,7 +141,7 @@ function picker(p) {
     return `<button class="chip" type="button" data-lang="${t}" aria-pressed="${t === p.lang}">${t}${n ? `<b>${n}</b>` : ""}</button>`;
   }).join("");
   return `<div class="pickhead"><label class="field" aria-label="Search books">${ICON.search}<input id="pick-q" type="search" placeholder="Search books" data-bind="q" value="${esc(p.q)}"></label>
-    <div class="chips" role="group" aria-label="Books"><i class="cind" aria-hidden="true"></i>${chips}</div></div><ul class="list" id="pick-list">${pickRows(p)}</ul>`;
+    <div class="chips" role="group" aria-label="Books"><i class="cind" aria-hidden="true"></i>${chips}</div></div><div id="pick-list">${pickRows(p)}</div>`;
 }
 // One cover per title, shared by every language: covers/<book name as a slug>.webp.
 // A title without one gets the grey slot, and is remembered (self.noCover) so it isn't fetched again on every render.
@@ -167,11 +167,12 @@ function pickRows(p) {
   const label = b => b.short_name || b.name; // common follows MAIN, kids keep id order (most sold first); rare is alphabetical
   const at = b => MAIN.indexOf(b.short_name);
   const main = here.filter(b => b.kind !== "rare").sort((a, b) => at(a) - at(b)), rare = here.filter(b => b.kind === "rare").sort((a, b) => label(a).localeCompare(label(b)));
-  if (!here.length) return `<li class="empty">No book found</li>`;
+  if (!here.length) return `<ul class="list pick"><li class="empty">No book found</li></ul>`;
   const n = Object.entries(p.qty).reduce((s, [id, k]) => s + (BOOK(+id).kind === "rare" && inTag(BOOK(+id), p.lang) ? k : 0), 0);
-  return main.map(b => bookRow(p, b)).join("") + (!rare.length || q ? "" :
-    `<li><button class="link" type="button" data-act="more" aria-expanded="${!!p.more}" style="width:100%">${p.more ? "Fewer books" : "More books"}${n ? ` · ${n}` : ""}</button></li>`)
-    + (p.more || q ? rare : keepRare(p, rare)).map(b => bookRow(p, b)).join("");
+  const ul = bs => bs.length ? `<ul class="list pick">${bs.map(b => bookRow(p, b)).join("")}</ul>` : "";
+  return ul(q ? [...main, ...rare] : main) + (!rare.length || q ? "" :
+    `<button class="link" type="button" data-act="more" aria-expanded="${!!p.more}" style="width:100%">${p.more ? "Fewer books" : "More books"}${n ? ` · ${n}` : ""}</button>`
+    + ul(p.more ? rare : keepRare(p, rare)));
 }
 // Folded, the rare books already entered stay listed under "More books", and stay until the fold or tag changes (no row vanishes at 0).
 function keepRare(p, rare) {
@@ -464,6 +465,7 @@ const toTab = a => { S.tab = a; go(a, "fade"); }; // after a save or delete: not
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 function go(screen, dir = screen === S.backTo ? "back" : "fwd") {
   S.screen = screen; S.del = null; S.rej = null; S.acct = false; S.leave = null;
+  if (pick) pick.more = false; // "More books" folds on leaving the screen
   const show = () => { render(); window.scrollTo(0, 0); };
   if (!document.startViewTransition || still.matches) return show();
   document.documentElement.dataset.nav = dir;
@@ -612,7 +614,7 @@ async function run(fn, arg, btn) {
 document.addEventListener("click", e => {
   const t = /** @type {Element} */ (e.target);
   const l = t.closest("[data-lang]"), b = /** @type {HTMLElement|null} */ (t.closest("[data-id]")), a = /** @type {HTMLElement|null} */ (t.closest("[data-act]"));
-  if (l) { pick.lang = /** @type {HTMLElement} */ (l).dataset.lang; pick.seen = null; render(); }
+  if (l) { pick.lang = /** @type {HTMLElement} */ (l).dataset.lang; pick.seen = null; pick.more = false; render(); }
   else if (b) {
     const k = b.dataset.id;
     pick.qty[k] = Math.max(0, (pick.qty[k] || 0) + Number(b.dataset.d));

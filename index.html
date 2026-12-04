@@ -228,13 +228,14 @@ h2 { margin: 8px 0 -4px; font-size: 14px; font-weight: 600; color: var(--muted);
 /* one grouped list, hairlines inset past the cover */
 .std .list { gap: 0; background: var(--surface); border-radius: 12px; overflow: hidden; }
 .std .list > li + li, .std .list > li.row + li.row { background: linear-gradient(var(--line), var(--line)) 16px 0 / 100% 1px no-repeat; }
-.std #pick-list > li + li { background-position: 62px 0; }
+.std .pick > li + li { background-position: 62px 0; }
 .std .list:has(.avatar) > li + li, .std .list:has(.avatar) > li.row + li.row { background-position: 68px 0; }
 .std .list .row { gap: 14px; padding: 10px 12px 10px 14px; border: 0; border-radius: 0; background: transparent; }
 .std .row .name { font-size: 17px; font-weight: 600; }
 .std .row .sub { font-size: 15px; }
 .std .cover { width: 34px; height: 48px; border-radius: 3px; box-shadow: 0 1px 2px rgb(0 0 0 / .2); }
 .std #pick-list .link { padding: 14px; font-size: 16px; }
+#pick-list { display: flex; flex-direction: column; }
 
 /* stepper: − count + in one bordered control; − rests disabled at zero */
 .std .step { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow: hidden; }
