@@ -86,6 +86,7 @@ The books are the temple's list (WYBM2026 sheet), with prices and extra titles f
   (today, this week, all) above the map; the map fills the rest of the screen. The real app uses the city's actual map.
 - Apart from admins, nobody sees events they were not on. Others don't see an event while it is open.
 - Events show as date · place everywhere.
+- Past events and Admin Events are grouped by month, newest first, under a "December 2026" heading.
 
 ## 4. Decided against, for now
 

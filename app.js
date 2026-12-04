@@ -202,6 +202,13 @@ function itemList(ls) {
 const totalEnd = ls => { const t = tot(ls); return `<div class="end num"><strong>${t.n}</strong><span class="muted">${rupees(t.amt)}</span></div>`; };
 const evRow = e => `<li><button class="row" type="button" data-act="pv" data-arg="${e.id}">
   <div class="info"><div class="name">${day(e.date)} · ${PLACE(e.place_id)}${e.closed_at ? "" : ' <span class="lang">open</span>'}</div><div class="sub">${names(e)}</div></div>${totalEnd(evLines(e))}</button></li>`;
+// Events (newest first) as one list per month, under a "December 2026" heading.
+function evList(evs) {
+  const by = new Map();
+  evs.forEach(e => { const m = e.date.slice(0, 7); by.set(m, [...(by.get(m) || []), e]); });
+  return [...by].map(([m, es]) => sec(new Date(m + "-01T00:00").toLocaleDateString("en-IN", { month: "long", year: "numeric" }))
+    + `<ul class="list">${es.map(evRow).join("")}</ul>`).join("");
+}
 const names = ev => ev.team.map(u => NAME(u) + (u === ev.host_id ? " (Host)" : "")).join(", ");
 const GUEST = u => D.guests.has(u) ? ` <span class="tag muted">Guest</span>` : "";
 const person = (u, end, host) => `<li class="row"><div class="avatar">${FACE(u)}</div><div class="info"><div class="name">${NAME(u)}${GUEST(u)}</div>${u === host ? `<div class="sub">Host</div>` : ""}</div>${end}</li>`;
@@ -296,7 +303,7 @@ const VIEWS = {
   },
   past: () => {
     const rows = D.events.filter(e => e.closed_at && e.team.includes(ME));
-    return { title: "History", me: true, body: rows.length ? `<ul class="list">${rows.map(evRow).join("")}</ul>` : EMPTY("No past events") };
+    return { title: "History", me: true, body: rows.length ? evList(rows) : EMPTY("No past events") };
   },
   pastev: () => { const ev = evOf(S.pv); return { title: "Event", back: S.pvBack, body: evBody(ev), bar: totalBar(tot(evLines(ev)), "") }; },
   edit: () => ({ title: S.ed.entry ? "Edit entry" : "Add entry", back: S.ed.back, bar: totalBar(tot(pickLines(S.ed.qty)), "Save", "save", S.ed.entry ? delBtn("entry") : ""),
@@ -335,7 +342,7 @@ const VIEWS = {
   admin: () => {
     const tabs = `<div class="seg"><i class="cind" aria-hidden="true"></i>${[["map", "Map"], ["people", "People"], ["events", "Events"]].map(([v, l]) =>
       `<button type="button" data-act="atab" data-arg="${v}" aria-pressed="${v === S.adminTab}">${l}${v === "people" && D.reqs.length ? `<b class="badge" aria-label="${D.reqs.length} waiting">${D.reqs.length}</b>` : ""}</button>`).join("")}</div>`;
-    if (S.adminTab === "events") return { title: "Admin", me: true, body: tabs + (D.events.length ? `<ul class="list">${D.events.map(evRow).join("")}</ul>` : EMPTY("No events yet")) };
+    if (S.adminTab === "events") return { title: "Admin", me: true, body: tabs + (D.events.length ? evList(D.events) : EMPTY("No events yet")) };
     if (S.adminTab === "people") return { title: "Admin", me: true, body: tabs + (D.reqs.length ? `${sec("Requests")}<ul class="list">${D.reqs.map(p => `<li class="row">
         <div class="avatar">${face(p.name, p.photo)}</div><div class="info"><div class="name">${esc(p.name)}</div><div class="sub">${esc(p.phone)}</div><div class="sub" style="white-space:normal;overflow-wrap:anywhere">${esc(p.email)}</div></div>
         <button class="round" type="button" data-act="reject" data-arg="${p.id}" aria-label="Reject ${esc(p.name)}">${ICON.x}</button>
