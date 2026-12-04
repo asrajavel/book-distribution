@@ -628,7 +628,7 @@ const ACTS = {
   hr: a => { const [u, d] = a.split(","); S.hrs.sure = false; S.hrs.h[u] = Math.max(0, (Number(S.hrs.h[u]) || 0) + Number(d) * 0.5); render(); },
   hours: () => { const ev = evOf(S.pv); S.hrs = { ev: ev.id, back: "pastev", gist: ev.gist || "", h: { ...ev.hours } }; go("hours"); },
   atab: a => { S.adminTab = a; render(); },
-  rename: id => { S.rn = { id: +id, name: D.places.find(p => p.id === +id).name }; render(); },
+  rename: id => { S.rn = { id: +id, name: D.places.find(p => p.id === +id).name }; render(); const i = $("rn-name"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); },
   rnno: () => { S.rn = null; render(); },
   csv: () => { // all places, A to Z
     const st = placeStats(), cell = v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v;
