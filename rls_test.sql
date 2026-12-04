@@ -49,9 +49,13 @@ begin
 
   -- A closes the event
   perform set_config('request.jwt.claims', json_build_object('sub', ua, 'email', 't_a@x.test', 'role', 'authenticated')::text, true);
-  perform close_event(ev, jsonb_build_object(a::text, 2.5, b::text, 1.5));
+  perform close_event(ev, jsonb_build_object(a::text, 2.5, b::text, 1.5), ' Good crowd ');
   select hours::text into t from event_volunteers where event_id = ev and person_id = b;
   if t <> '1.5' then raise exception 'hours not saved: %', t; end if;
+  select gist into t from events where id = ev;
+  if t is distinct from 'Good crowd' then raise exception 'gist saved as %', t; end if;
+  begin perform close_event(ev, jsonb_build_object(a::text, 2.5, b::text, 1.5), repeat('x', 501)); raise exception 'gist over 500 saved';
+  exception when check_violation then null; end;
 
   -- B now sees it but can't change it
   perform set_config('request.jwt.claims', json_build_object('sub', ub, 'email', 't_b@x.test', 'role', 'authenticated')::text, true);

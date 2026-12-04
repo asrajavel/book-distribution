@@ -53,6 +53,7 @@ The books are the temple's list (WYBM2026 sheet), with prices and extra titles f
 - **Current event:** event details (editable), its entries newest first (each editable), total.
 - **Close event:** hours for each volunteer, prefilled with the time since the start rounded to
   half an hour. Change with + / − (half an hour each) or type. Hours show one decimal (1.0).
+  Optional gist below, free text up to 500 characters ("Good crowd and good response").
   A "Close event?" popup confirms, then the event moves to Past events.
 - **Past events:** closed events the person started or was on. Opens to details, hours and entries.
   The host can edit all of it; other volunteers only see it.

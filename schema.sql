@@ -47,7 +47,8 @@ create table events (
   place_id    bigint not null references places,
   host_id     bigint not null references people,
   started_at  timestamptz not null default now(),
-  closed_at   timestamptz                                            -- null while open
+  closed_at   timestamptz,                                           -- null while open
+  gist        text check (char_length(gist) <= 500)                  -- how it went, set on close (optional)
 );
 create unique index one_open_event_per_host on events (host_id) where closed_at is null;
 
@@ -277,14 +278,14 @@ begin
   return v_entry;
 end $$;
 
--- p_hours: {"<person_id>": 2.5, ...}
-create function public.close_event(p_event bigint, p_hours jsonb) returns void
+-- p_hours: {"<person_id>": 2.5, ...}. Also saves edited hours and gist of a closed event.
+create function public.close_event(p_event bigint, p_hours jsonb, p_gist text default null) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
   if not private.is_host(p_event) then raise exception 'Only the host can close the event'; end if;
   update public.event_volunteers set hours = (p_hours ->> person_id::text)::numeric
   where event_id = p_event;
-  update public.events set closed_at = now() where id = p_event and closed_at is null;
+  update public.events set closed_at = coalesce(closed_at, now()), gist = nullif(trim(p_gist), '') where id = p_event;
 end $$;
 
 -- Audit: every insert, update and delete, cascades included ---------------------
@@ -329,4 +330,4 @@ grant execute on function public.my_person(), public.sign_up(text, text),
                           public.start_event(date, bigint, bigint[]),
                           public.update_event(bigint, date, bigint, bigint[]),
                           public.save_entry(bigint, jsonb, bigint),
-                          public.close_event(bigint, jsonb) to authenticated;
+                          public.close_event(bigint, jsonb, text) to authenticated;

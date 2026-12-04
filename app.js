@@ -19,7 +19,7 @@ async function load() {
     q(sb.from("people").select("id, name, photo, approved, guest").order("name")),
     q(sb.from("books").select("id, name, short_name, language, kind, price").order("id")),
     q(sb.from("places").select("id, name, lat, lng")),
-    q(sb.from("events").select("id, date, place_id, host_id, started_at, closed_at, event_volunteers(person_id, hours), entries(id, at, entry_lines(book_id, qty, price))")
+    q(sb.from("events").select("id, date, place_id, host_id, started_at, closed_at, gist, event_volunteers(person_id, hours), entries(id, at, entry_lines(book_id, qty, price))")
       .order("date", { ascending: false }).order("id", { ascending: false })),
     D.me?.is_admin ? q(sb.rpc("admin_people")) : [], // everyone with phone and email; requests are the unapproved
   ]);
@@ -219,7 +219,8 @@ function evForm(o) {
 function evBody(ev) {
   const mine = ev.host_id === ME;
   const hours = !ev.closed_at ? "" : `${sec("Hours", mine ? "hours" : "", ICON.edit, "Edit hours")}
-    <ul class="list">${ev.team.map(u => person(u, `<div class="end num"><strong>${hr(ev.hours[u] || 0)} h</strong></div>`, ev.host_id)).join("")}</ul>`;
+    <ul class="list">${ev.team.map(u => person(u, `<div class="end num"><strong>${hr(ev.hours[u] || 0)} h</strong></div>`, ev.host_id)).join("")}</ul>
+    ${ev.gist ? sec("Gist", mine ? "hours" : "", ICON.edit, "Edit gist") + `<p class="gist">${esc(ev.gist)}</p>` : mine ? sec("Gist", "hours", ICON.plus, "Add gist") : ""}`;
   return `<div class="row"><div class="info"><div class="name">${day(ev.date)} · ${PLACE(ev.place_id)}</div><div class="sub">${names(ev)}</div></div>
       ${mine ? editBtn("evedit", "", "Edit event") : ""}</div>
     ${hours}${sec("Entries", mine ? "addentry" : "", ICON.plus, "Add entry")}${ev.entries.length ? `<ul class="list">${ev.entries.map(x => `<li class="row top-align${x.id === S.flash ? " flash" : ""}">
@@ -312,6 +313,8 @@ const VIEWS = {
         <button type="button" data-act="hr" data-arg="${u},-1" aria-label="Half an hour less for ${NAME(u)}">−</button>
         <input class="hrs num" type="text" inputmode="decimal" data-bind="h" data-u="${u}" value="${hr(S.hrs.h[u])}" aria-label="Hours for ${NAME(u)}">
         <button class="plus" type="button" data-act="hr" data-arg="${u},1" aria-label="Half an hour more for ${NAME(u)}">+</button></div>`, ev.host_id)).join("")}</ul>
+        <div class="sec"><h2><label for="gist">Gist</label></h2></div>
+        <label class="field area"><textarea id="gist" rows="2" maxlength="500" placeholder="Good crowd and good response" data-bind="gist">${esc(S.hrs.gist)}</textarea></label>
         ${S.hrs.sure ? modal("Close event?", "unsure", "save", "Close", "btn") : ""}`,
       bar: saveBar(open ? "Close event" : "Save") };
   },
@@ -509,7 +512,7 @@ async function save() {
     const e = evOf(S.hrs.ev), h = S.hrs.h;
     const hours = Object.fromEntries(e.team.map(u => [u, Math.min(999, Math.max(0, Math.round((Number(h[u]) || 0) * 10) / 10))]));
     if (!e.closed_at && !S.hrs.sure) { S.hrs.sure = true; return render(); }
-    await q(sb.rpc("close_event", { p_event: e.id, p_hours: hours }));
+    await q(sb.rpc("close_event", { p_event: e.id, p_hours: hours, p_gist: S.hrs.gist.trim() }));
     await load();
     if (S.hrs.back === "event") { toTab("past"); return toast("Event closed"); }
     go(S.hrs.back);
@@ -589,11 +592,11 @@ const ACTS = {
   close: () => {
     if (tot(pickLines(S.add.qty)).n) return toast("Save the books on Distribute first");
     const ev = cur(), h = Math.max(0.5, Math.round((Date.now() - Date.parse(ev.started_at)) / 18e5) / 2);
-    S.hrs = { ev: ev.id, back: "event", h: Object.fromEntries(ev.team.map(u => [u, h])) }; go("hours");
+    S.hrs = { ev: ev.id, back: "event", gist: "", h: Object.fromEntries(ev.team.map(u => [u, h])) }; go("hours");
   },
   unsure: () => { S.hrs.sure = false; render(); },
   hr: a => { const [u, d] = a.split(","); S.hrs.sure = false; S.hrs.h[u] = Math.max(0, (Number(S.hrs.h[u]) || 0) + Number(d) * 0.5); render(); },
-  hours: () => { const ev = evOf(S.pv); S.hrs = { ev: ev.id, back: "pastev", h: { ...ev.hours } }; go("hours"); },
+  hours: () => { const ev = evOf(S.pv); S.hrs = { ev: ev.id, back: "pastev", gist: ev.gist || "", h: { ...ev.hours } }; go("hours"); },
   atab: a => { S.adminTab = a; render(); },
   period: a => { S.period = a; render(); },
   more: () => { pick.more = !pick.more; pick.seen = null; render(); },
@@ -630,6 +633,7 @@ document.addEventListener("input", e => { // keep typed values without redrawing
   else if (bind === "uq") { S.uq = v; $("ppl-list").innerHTML = peopleRows(); }
   else if (bind === "q") { pick.q = v; $("pick-list").innerHTML = pickRows(pick); } // redraw only the list so typing keeps focus
   else if (bind === "h") S.hrs.h[el.dataset.u] = v;
+  else if (bind === "gist") S.hrs.gist = v;
   else if (bind === "name") S.np.name = v;
   else if (bind === "date") pick.date = v;
 });

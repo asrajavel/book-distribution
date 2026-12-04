@@ -68,6 +68,11 @@ button { cursor: pointer; }
 .field input { min-width: 0; width: 100%; border: 0; background: transparent; padding: 0; }
 .field input:focus { outline: none; }
 .field:focus-within { border-color: var(--accent); }
+.gist { margin: 0; padding: 12px 14px; background: var(--surface); border-radius: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.field.area, .std .field.area { height: auto; padding: 10px 12px; }
+.field textarea { width: 100%; border: 0; background: transparent; padding: 0; font: inherit; color: inherit; resize: none; overflow-y: auto; }
+.field textarea:focus { outline: none; }
+.std .field textarea::placeholder { color: var(--muted); }
 .form { display: flex; flex-direction: column; gap: 10px; }
 
 /* segmented control and chips */
