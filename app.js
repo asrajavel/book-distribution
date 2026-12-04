@@ -50,6 +50,7 @@ const evOf = id => D.events.find(e => e.id === id);
 const cur = () => D.events.find(e => !e.closed_at && e.host_id === ME); // one open event per person
 const rupees = n => "₹" + Math.round(n).toLocaleString("en-IN");
 const day = s => s === TODAY ? "Today" : new Date(s + "T00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+const atDay = t => new Date(t).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }); // a timestamp's IST day, YYYY-MM-DD
 const time = t => new Date(t).toLocaleTimeString("en-US", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true }); // 02:52 PM (en-IN would give "pm")
 const booksN = n => n + (n === 1 ? " book" : " books");
 const initials = name => String(name).split(" ").map(w => w[0]).join("").slice(0, 2).toUpperCase();
@@ -222,7 +223,7 @@ function evBody(ev) {
   return `<div class="row"><div class="info"><div class="name">${day(ev.date)} · ${PLACE(ev.place_id)}</div><div class="sub">${names(ev)}</div></div>
       ${mine ? editBtn("evedit", "", "Edit event") : ""}</div>
     ${hours}${sec("Entries", mine ? "addentry" : "", ICON.plus, "Add entry")}${ev.entries.length ? `<ul class="list">${ev.entries.map(x => `<li class="row top-align${x.id === S.flash ? " flash" : ""}">
-      <div class="info"><div class="name num">${time(x.at)}</div>${itemList(x.entry_lines)}</div>${totalEnd(x.entry_lines)}
+      <div class="info"><div class="name num">${atDay(x.at) === ev.date ? "" : day(atDay(x.at)) + " · "}${time(x.at)}</div>${itemList(x.entry_lines)}</div>${totalEnd(x.entry_lines)}
       ${mine ? editBtn("edit", x.id, "Edit entry") : ""}</li>`).join("")}</ul>` : EMPTY("No entries yet")}`;
 }
 function placeRows() {
