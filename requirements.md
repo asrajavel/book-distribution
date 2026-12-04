@@ -11,7 +11,7 @@ The books are the temple's list (WYBM2026 sheet), with prices and extra titles f
 
 - Sign-in is with a Google account only. The phone number is only stored, never used to sign in.
 - On first sign-in (sign up) the person gives name and phone number, once. That is a request:
-  until an admin approves it they see only "Waiting for approval" (Refresh, Sign out) and can't read or change anything else.
+  until an admin approves it they see only "Hare Krishna, please contact Satya Sankalpa Das Prabhu on WhatsApp for approval" (Refresh, Sign out) and can't read or change anything else.
 - Nobody is added by an admin; every person comes from a sign-up request, except guests.
 - **Guest:** a volunteer without the app. In the volunteer picker, a search that matches no one exactly offers
   the name with "Add as guest". A guest is a name only (no sign-in, phone or email), reused by name, marked "Guest" wherever listed.

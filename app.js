@@ -285,8 +285,8 @@ const VIEWS = {
         ${installHint()}
       </div></div>` }),
   pending: () => ({ bare: true, body: `<div class="center">
-      <h1>Waiting for approval</h1>
-      <p class="muted" style="text-align:center;margin:0">An admin will let you in soon.</p>
+      <h1>Hare Krishna</h1>
+      <p class="muted" style="text-align:center;margin:0">Please contact Satya Sankalpa Das Prabhu on WhatsApp for approval.</p>
       <div class="form">
         <button class="btn" type="button" data-act="refresh">Refresh</button>
         <button class="link" type="button" data-act="signout">Sign out</button>
