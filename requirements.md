@@ -4,7 +4,8 @@ An app for ISKCON temple volunteers to record the books they distribute, and for
 main volunteers to track books and money moving between people.
 
 Status: built and live at https://asrajavel.github.io/book-distribution/.
-The books are the temple's list (WYBM2026 sheet): 277 books in 10 languages plus kids books.
+The books are the temple's list (WYBM2026 sheet), with prices and extra titles from the Book Marathon 2026 price sheet:
+345 books in 10 languages plus kids books.
 
 ## 1. People and sign-in
 
@@ -101,9 +102,13 @@ The books are the temple's list (WYBM2026 sheet): 277 books in 10 languages plus
 
 ## 5. Open points
 
-- Full name of SP SKC (guessed). Kannada HKC has no price, so it isn't loaded.
+- Full names of SP SKC and the titles added from the price sheet (guessed from its short names). Kannada HKC has no price, so it isn't loaded.
+  Not loaded from the price sheet: "Eng - VS" (unknown title) and "Tam - Chaitanya Charitamruta" at 200 (single book or set?).
 - No cover yet: SP SKC, Sri Chaitanya Sambhrama, Chaitanya Mahaprabhu (TEL), and kids Gopal Krishna, Dasavatara,
   Wonderful Krsna, Radha Krsna, Ekalavya, Govinda Krishna, Krishna Lila.
+  From the price sheet: A Friend to All, Life Story of SP, SP Brief Life Sketch, Sri Namamrta, Sri Chaitanya SKC and the three Krishna SKC books,
+  Mahasadhaka Avalokana, Bengali Ekadashi Mahatmya, Gita Mahatmya, Geeta Gyan, Lord Caitanya in Five Features, Preaching Is the Essence,
+  and kids Ayodhya, Gokula.
 - The city the map starts at when location is denied and no place is saved (`CITY` in app.js, a placeholder).
 - Later: when location fails (Start event, New location, the location button), a popup by reason:
   blocked (steps to allow it in Chrome or iPhone settings; the app can't ask again), phone location off, or timed out (try again).
