@@ -295,7 +295,7 @@ const VIEWS = {
       <h1>Sign up</h1>
       <div class="form">
         <label class="field" aria-label="Name">${ICON.user}<input id="pf-name" placeholder="Name" autocomplete="name"></label>
-        <label class="field" aria-label="Phone"><span class="muted">+91</span><input id="pf-phone" type="tel" inputmode="numeric" placeholder="Phone number" autocomplete="tel"></label>
+        <label class="field" aria-label="Phone"><span class="muted">+91</span><input id="pf-phone" type="tel" inputmode="numeric" placeholder="Phone number" autocomplete="tel-national" maxlength="10" oninput="this.value = this.value.replace(/\\D/g, '')"></label>
         <button class="btn" type="button" data-act="signup">Sign up</button>
         <button class="link" type="button" data-act="signout">Sign out</button>
       </div></div>` }),
