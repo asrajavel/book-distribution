@@ -285,7 +285,7 @@ const VIEWS = {
         ${installHint()}
       </div></div>` }),
   pending: () => ({ bare: true, body: `<div class="center">
-      <h1>Hare Krishna</h1>
+      <h1>Hare Krishna!!</h1>
       <p class="muted" style="text-align:center;margin:0">Please contact Satya Sankalpa Das Prabhu on WhatsApp for approval.</p>
       <div class="form">
         <button class="btn" type="button" data-act="refresh">Refresh</button>
