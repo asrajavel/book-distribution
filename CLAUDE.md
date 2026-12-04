@@ -27,7 +27,8 @@ update it whenever a requirement is decided or changed.
 - UI conventions: the screen's main action goes in the bottom bar; edit is the round pencil;
   add is the round + (accent colour), in section headers too, never a text link; buttons at least 44px; dates come before places ("17 Nov · Market").
 - Don't copy `../iskcon-subscriptions`' Vercel API-route design: it needed a server only because it began
-  on Google Sheets (secret service-account key). Its daily keep-alive GitHub Action is worth reusing.
+  on Google Sheets (secret service-account key).
+- Backup and keep-alive: `backup.yml` in the private repo asrajavel/book-distribution-backup (secret DB_URL = Supabase session pooler URI).
 - Typing in the Google Cloud console or Supabase dashboard via Claude in Chrome often hits page shortcuts
   instead of the field: click the field by coordinates (getBoundingClientRect), check its value with JS, reload to confirm a save.
 - `impeccable detect` can't see screens built in app.js and only reaches the sign-in page on localhost:

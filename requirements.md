@@ -137,7 +137,9 @@ The books are the temple's list (WYBM2026 sheet), with prices and extra titles f
 - Audit log: every insert, update and delete on every table, written by one generic database trigger
   into one table (when, who, action, table, row, old and new row, transaction). Admins read it; nobody writes it.
   Sign-ins are in Supabase's own auth logs. Page views are not logged.
-- A daily GitHub Action pings Supabase so the free project doesn't pause.
+- Daily backup: a GitHub Action in the private repo `asrajavel/book-distribution-backup` exports every public table
+  to `<table>.csv` and commits only when something changed; git history gives the snapshot for any date.
+  It also keeps the free Supabase project from pausing; a failed run emails the owner.
 - Test Google sign-in inside the installed app on a real iPhone first.
 - Order: sign-in, books, events, distribute, past events, admin.
 
