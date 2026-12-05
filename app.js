@@ -166,9 +166,9 @@ const MAIN = ["BG", "Krsna", "SSR", "JOSD", "SB 1", "RV", "IQ EQ SQ", "BBD", "PQ
 function pickRows(p) {
   const q = p.q || "", hit = b => matches(b.name, q) || matches(b.short_name || "", q);
   const here = D.books.filter(b => inTag(b, p.lang) && hit(b));
-  const label = b => b.short_name || b.name; // common follows MAIN, kids keep id order (most sold first); rare is alphabetical
+  const label = b => b.short_name || b.name; // common follows MAIN; kids and rare are alphabetical
   const at = b => MAIN.indexOf(b.short_name);
-  const main = here.filter(b => b.kind !== "rare").sort((a, b) => at(a) - at(b)), rare = here.filter(b => b.kind === "rare").sort((a, b) => label(a).localeCompare(label(b)));
+  const main = here.filter(b => b.kind !== "rare").sort((a, b) => p.lang === "KIDS" ? label(a).localeCompare(label(b)) : at(a) - at(b)), rare = here.filter(b => b.kind === "rare").sort((a, b) => label(a).localeCompare(label(b)));
   if (!here.length) return `<ul class="list pick"><li class="empty">No book found</li></ul>`;
   const n = Object.entries(p.qty).reduce((s, [id, k]) => s + (BOOK(+id).kind === "rare" && inTag(BOOK(+id), p.lang) ? k : 0), 0);
   const ul = bs => bs.length ? `<ul class="list pick">${bs.map(b => bookRow(p, b)).join("")}</ul>` : "";
