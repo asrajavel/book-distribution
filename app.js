@@ -202,7 +202,7 @@ function itemList(ls) {
 }
 const totalEnd = ls => { const t = tot(ls); return `<div class="end num"><strong>${t.n}</strong><span class="muted">${rupees(t.amt)}</span></div>`; };
 const evRow = e => `<li><button class="row" type="button" data-act="pv" data-arg="${e.id}">
-  <div class="info"><div class="name">${day(e.date)} · ${PLACE(e.place_id)}${e.closed_at ? "" : ' <span class="lang">open</span>'}</div><div class="sub">${names(e)}</div></div>${totalEnd(evLines(e))}</button></li>`;
+  <div class="info"><div class="name">${day(e.date)} · ${PLACE(e.place_id)}</div><div class="sub">${names(e)}</div></div>${totalEnd(evLines(e))}</button></li>`;
 // Events (newest first) as one list per month, under a "December 2026" heading.
 function evList(evs) {
   const by = new Map();
@@ -353,14 +353,15 @@ const VIEWS = {
 
   admin: () => {
     const tabs = `<div class="seg"><i class="cind" aria-hidden="true"></i>${[["map", "Map"], ["people", "People"], ["places", "Places"], ["events", "Events"]].map(([v, l]) =>
-      `<button type="button" data-act="atab" data-arg="${v}" aria-pressed="${v === S.adminTab}">${l}${v === "people" && D.reqs.length ? `<b class="badge" aria-label="${D.reqs.length} waiting">${D.reqs.length}</b>` : ""}</button>`).join("")}</div>`;
+      `<button type="button" data-act="atab" data-arg="${v}" aria-pressed="${v === S.adminTab}">${l}${v === "events" && D.events.some(e => !e.closed_at) ? '<i class="dot" aria-label="live"></i>' : ""}${v === "people" && D.reqs.length ? `<b class="badge" aria-label="${D.reqs.length} waiting">${D.reqs.length}</b>` : ""}</button>`).join("")}</div>`;
     if (S.adminTab === "places") return { title: "Admin", me: true, body: tabs + `<div class="pickhead"><div class="srow"><label class="field" aria-label="Search places">${ICON.search}<input type="search" placeholder="Search" data-bind="aq" value="${esc(S.aq)}"></label>
       <button class="btn soft csv" type="button" data-act="csv" >${ICON.download}Download all</button></div></div>
       <ul class="list" id="ap-list">${adminPlaceRows()}</ul>` + (S.rn ? `<div class="modal"><div class="card" role="dialog" aria-label="Rename place"><h3>Rename place</h3>
         <div class="map"><div class="lmap" id="map" style="height:min(55vh,440px)" role="img" aria-label="Where the place is"></div></div>
         <label class="field">${ICON.pin}<input id="rn-name" data-bind="rn" value="${esc(S.rn.name)}" aria-label="Place name"></label>
         <div class="two"><button class="btn soft" type="button" data-act="rnno">Cancel</button><button class="btn" type="button" data-act="rnyes">Save</button></div></div></div>` : "") };
-    if (S.adminTab === "events") return { title: "Admin", me: true, body: tabs + (D.events.length ? evList(D.events) : EMPTY("No events yet")) };
+    if (S.adminTab === "events") { const live = D.events.filter(e => !e.closed_at), done = D.events.filter(e => e.closed_at);
+      return { title: "Admin", me: true, body: tabs + (D.events.length ? (live.length ? sec('Live now<i class="dot"></i>') + `<ul class="list">${live.map(evRow).join("")}</ul>` : "") + evList(done) : EMPTY("No events yet")) }; }
     if (S.adminTab === "people") return { title: "Admin", me: true, body: tabs + (D.reqs.length ? `${sec("Requests")}<ul class="list">${D.reqs.map(p => `<li class="row">
         <div class="avatar">${face(p.name, p.photo)}</div><div class="info"><div class="name">${esc(p.name)}</div><div class="sub">${esc(p.phone)}</div><div class="sub" style="white-space:normal;overflow-wrap:anywhere">${esc(p.email)}</div></div>
         <button class="round" type="button" data-act="reject" data-arg="${p.id}" aria-label="Reject ${esc(p.name)}">${ICON.x}</button>
@@ -593,7 +594,7 @@ const ACTS = {
     S.uq = ""; render();
   },
   team: u => { u = +u; pick.team = pick.team.includes(u) ? pick.team.filter(x => x !== u) : [...pick.team, u]; S.uq = ""; render(); },
-  tab: a => leave(() => toTab(a)),
+  tab: a => leave(() => { toTab(a); fresh(); }),
   pv: id => { S.pv = +id; S.pvBack = S.screen; go("pastev"); },
   edit: id => {
     const ev = S.screen === "pastev" ? evOf(S.pv) : cur(), x = ev.entries.find(x => x.id === +id);
@@ -627,7 +628,7 @@ const ACTS = {
   unsure: () => { S.hrs.sure = false; render(); },
   hr: a => { const [u, d] = a.split(","); S.hrs.sure = false; S.hrs.h[u] = Math.max(0, (Number(S.hrs.h[u]) || 0) + Number(d) * 0.5); render(); },
   hours: () => { const ev = evOf(S.pv); S.hrs = { ev: ev.id, back: "pastev", gist: ev.gist || "", h: { ...ev.hours } }; go("hours"); },
-  atab: a => { S.adminTab = a; render(); },
+  atab: a => { S.adminTab = a; render(); fresh(); },
   rename: id => { S.rn = { id: +id, name: D.places.find(p => p.id === +id).name }; render(); const i = $("rn-name"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); },
   rnno: () => { S.rn = null; render(); },
   csv: () => { // all places, A to Z
@@ -652,6 +653,11 @@ const ACTS = {
   rejyes: async () => { await q(sb.rpc("reject", { p_person: S.rej })); S.rej = null; await load(); render(); toast("Rejected"); },
 };
 
+// Admin Events shows what it has, then redraws with fresh data, so live events aren't stale.
+function fresh() {
+  if (S.screen === "admin" && S.adminTab === "events")
+    load().then(() => { if (S.screen === "admin" && S.adminTab === "events") render(); }).catch(console.error);
+}
 let busy = false; // one database action at a time, so a double tap doesn't save twice
 /** @param {any} [btn] the tapped button: shows "Saving…" when the action is slow */
 async function run(fn, arg, btn) {

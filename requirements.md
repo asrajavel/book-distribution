@@ -80,8 +80,9 @@ The books are the temple's list (WYBM2026 sheet), with prices and extra titles f
 ## 3. Admin
 
 - **Admin tab (admins only):** Map, People (requests at the top with Approve / Reject; a count badge
-  on the Admin tab while any wait; then everyone with phone and email, tagged Admin or Guest), Places, and Events: every event by everyone, newest first,
-  rows like History (open events tagged); tap to see the event (view only unless you are its host).
+  on the Admin tab while any wait; then everyone with phone and email, tagged Admin or Guest), Places, and Events: open events under "Live now" at the top, then every closed event by everyone, newest first,
+  rows like History; tap to see the event (view only unless you are its host). A blue dot on Events while any is live;
+  Events reloads its data each time you open it.
 - **Places:** every place A to Z with search, its events and books; a "Download all" button beside search downloads them as CSV (name, latitude, longitude, events, books); the pencil renames it (popup with a small map of where it is; names stay unique).
   Only admins rename. The pin can't be moved.
 - **Map:** a circle per place, larger for more books, with period filter
