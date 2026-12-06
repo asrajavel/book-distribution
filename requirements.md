@@ -51,7 +51,7 @@ The books are the temple's list (WYBM2026 sheet), with prices and extra titles f
   - Search box: matches part of the name, or initials (KB = Krishna Book).
   - Testing (Rajavel only, Android Chrome): the scanner reads a price sticker and adds one of that book. Each book scans once per entry; a second scan says "already added" (more copies are the +).
   - Testing (Rajavel only): Start and Edit event have Payment, Cash or UPI (default), with the host's UPI ID (the last one used), saved on the event.
-  - Testing (Rajavel only, Android Chrome): a camera toggle beside the photo switches Distribute to scan-first: the scanner opens with the event, "+ Manual" opens the book list (Done returns), Next saves a cash sale or shows the UPI QR with the total, with Save below it.
+  - Testing (Rajavel only, Android Chrome): a camera toggle beside the photo switches Distribute to scan-first: Distribute becomes a camera panel (Tap to scan; off again after Next, a minute idle, a tab switch or the screen locking) over the books scanned for this buyer; "+ Manual" opens the book list (Done returns); Next saves a cash sale or shows the UPI QR with the total, with Save below it.
   - Starts at zero. Save adds an entry to the event, stays on the page, shows "Saved", and clears the quantities.
     Unsaved quantities are kept on the phone, so they survive the app being closed.
 - **Current event:** event details (editable), its entries newest first (each editable), total.

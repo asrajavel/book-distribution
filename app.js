@@ -330,9 +330,12 @@ const VIEWS = {
   add: () => {
     const ev = cur();
     if (!ev) return { title: "Start event", me: true, body: evForm(startForm()), bar: saveBar("Start event") };
-    return { title: "Book distribution", me: true, bar: PILOT() ? totalBar(tot(pickLines(S.add.qty)), "Done", "scan") : totalBar(tot(pickLines(S.add.qty))), pilot: TESTING() && "BarcodeDetector" in self,
-      body: picker(S.add) };
+    const pilot = TESTING() && "BarcodeDetector" in self; // the toggle beside the photo
+    if (PILOT()) return { title: "Book distribution", me: true, pilot, body: pilotBody(),
+      bar: totalBar(tot(pickLines(S.add.qty)), "Next", "next", `<button class="btn line man" type="button" data-act="manual">+ Manual</button>`) };
+    return { title: "Book distribution", me: true, pilot, bar: totalBar(tot(pickLines(S.add.qty))), body: picker(S.add) };
   },
+  manual: () => ({ title: "Add books", back: "add", body: picker(S.add), bar: totalBar(tot(pickLines(S.add.qty)), "Done", "back") }),
   event: () => {
     const ev = cur();
     if (!ev) return { title: "Current event", me: true, body: EMPTY("No event running"),
@@ -502,7 +505,8 @@ function render() {
   if (ind && lastTi >= 0 && lastTi !== ti && !still.matches)
     ind.animate([{ transform: `translateX(${(lastTi - ti) * 100}%)` }, { transform: "none" }], { duration: 280, easing: "cubic-bezier(.2, .8, .2, 1)" });
   if (ind) lastTi = ti;
-  scanDraw?.();
+  const slot = $("cam-slot"); // the camera panel lives across renders, so a count going up doesn't restart the camera
+  if (slot) { slot.replaceWith(camBox); if (!stopScan) camDraw(); }
   mountMap();
   syncBack();
   // Unsaved Distribute counts survive the phone closing the app (e.g. while taking a UPI payment).
@@ -535,7 +539,7 @@ function go(screen, dir = screen === S.backTo ? "back" : "fwd") {
   if (stopScan && screen !== "add") stopScan();
   S.screen = screen; S.qr = false; S.del = null; S.rej = null; S.acct = false; S.leave = null;
   if (pick) pick.more = false; // "More books" folds on leaving the screen
-  const show = () => { render(); window.scrollTo(0, 0); if (screen === "add" && PILOT() && cur() && !stopScan) ACTS.scan(); };
+  const show = () => { render(); window.scrollTo(0, 0); };
   if (!document.startViewTransition || still.matches) return show();
   document.documentElement.dataset.nav = dir;
   document.startViewTransition(show);
@@ -564,9 +568,7 @@ async function save() {
       if (!/one_open_event_per_host/.test(e?.message)) throw e;
       S.evf = null; await load(); render(); return toast("You already have an event running");
     }
-    S.evf = null; await load(); render(); toast("Event started");
-    if (PILOT()) ACTS.scan();
-    return;
+    S.evf = null; await load(); render(); return toast("Event started");
   }
   if (s === "add") {
     if (!tot(pickLines(S.add.qty)).n) return toast("Add at least one book");
@@ -693,86 +695,89 @@ const ACTS = {
   approve: async id => { await q(sb.rpc("approve", { p_person: +id })); await load(); render(); toast("Approved"); },
   reject: id => { S.rej = +id; render(); },
   rejno: () => { S.rej = null; render(); },
-  scan: () => void scan().catch(e => toast(errMsg(e))), // not awaited: the scan loop runs until Done, and run() would stay busy
+  scan: () => void scan().catch(e => toast(errMsg(e))), // not awaited: the scan loop runs until stopped, and run() would stay busy
   scandone: () => stopScan?.(),
   pay: k => { pick.pay = k; render(); },
   pilot: () => {
     S.pilot = !S.pilot; try { localStorage.setItem("pilot", S.pilot ? "1" : ""); } catch {}
-    if (!S.pilot) stopScan?.();
-    render(); if (PILOT() && cur()) ACTS.scan();
+    stopScan?.(); render();
   },
+  manual: () => go("manual"),
   // Pilot: Next saves a cash sale at once; a UPI sale shows the QR first.
   next: async () => {
     if (!tot(pickLines(S.add.qty)).n) return toast("Scan a book first");
+    stopScan?.(); // the camera is off after Next; Tap to scan for the next buyer
     if (!cur().upi) return save();
-    await qrLib(); stopScan?.(); S.qr = true; render();
+    await qrLib(); S.qr = true; render();
   },
-  qrno: () => { S.qr = false; render(); if (PILOT()) ACTS.scan(); },
-  qrsave: async () => { await save(); S.qr = false; render(); if (PILOT()) ACTS.scan(); },
+  qrno: () => { S.qr = false; render(); },
+  qrsave: async () => { await save(); S.qr = false; render(); },
   rejyes: async () => { await q(sb.rpc("reject", { p_person: S.rej })); S.rej = null; await load(); render(); toast("Rejected"); },
 };
 
-// Scan: the camera reads the barcode on the price sticker (e.g. FG00805) and adds one of that book. Android Chrome only (BarcodeDetector).
-// Camera on top with a framed window; a sheet below lists the books entered, newest scan first, with the usual − count +.
-let stopScan = null, scanDraw = null;
-const beep = f => { // a short tone: high for a book, low for an unknown code
+// Pilot Distribute: a camera panel (Tap to scan), the books scanned for this buyer (newest first), then + Manual and Next.
+// The camera reads the barcode on the price sticker (e.g. FG00805) and adds one of that book. Android Chrome only (BarcodeDetector).
+let stopScan = null, scanOrder = []; // book ids, newest scan first; a row stays even at 0 so a − doesn't make it vanish
+const camBox = document.createElement("div");
+camBox.className = "cam";
+const camDraw = () => { camBox.className = "cam"; delete camBox.dataset.act; camBox.innerHTML = `<button class="camgo" type="button" data-act="scan">${ICON.cam}<span>Tap to scan</span></button>`; };
+function pilotBody() {
+  pick = S.add;
+  if (!Object.keys(S.add.qty).length) scanOrder = []; // saved: a fresh list
+  const ids = [...new Set([...scanOrder, ...Object.keys(S.add.qty).map(Number)])];
+  return `<div id="cam-slot"></div>${ids.length ? `<ul class="list pick scanlist">${ids.map(id => bookRow(S.add, BOOK(id))).join("")}</ul>`
+    : `<p class="muted scanhint">Scan a book's price sticker</p>`}`;
+}
+const beep = f => { // a short tone: high for a book, low for an unknown code or a repeat
   const a = beep.ctx ||= new AudioContext(), o = a.createOscillator(), g = a.createGain();
   o.frequency.value = f; g.gain.value = .15; o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + .09);
 };
+document.addEventListener("visibilitychange", () => { if (document.hidden) stopScan?.(); }); // screen locked or app left: camera off
 async function scan() {
-  const box = document.createElement("div");
-  box.className = "scan";
-  box.innerHTML = `<video playsinline muted></video>
-    <div class="win"><i></i><i></i><i></i><i></i><div class="hit" hidden></div></div>
-    <div class="scantop"><button class="round" type="button" data-act="scandone" aria-label="Close">${ICON.x}</button>
-      <button class="round" type="button" hidden aria-label="Torch" aria-pressed="false">${ICON.torch}</button></div>
-    <div class="sheet"><div class="scanlist"></div><div class="scanbar"></div></div>`;
-  $("app").append(box); // inside .std for its styles, outside #view, so a render (the count going up) doesn't drop the camera
-  const video = box.querySelector("video"), hit = /** @type {HTMLElement} */ (box.querySelector(".hit"));
-  const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } }).catch(e => { box.remove(); throw e; });
-  const track = stream.getVideoTracks()[0], torch = /** @type {HTMLButtonElement} */ (box.querySelector('[aria-label="Torch"]'));
+  if (stopScan) return;
+  camBox.className = "cam on"; camBox.dataset.act = "scandone"; // a tap anywhere on the camera stops it
+  camBox.innerHTML = `<video playsinline muted></video><div class="win"><i></i><i></i><i></i><i></i><div class="hit" hidden></div></div>
+    <span class="camstop">Tap to stop</span>
+    <button class="round camtorch" type="button" hidden aria-label="Torch" aria-pressed="false">${ICON.torch}</button>`;
+  const video = camBox.querySelector("video"), hit = /** @type {HTMLElement} */ (camBox.querySelector(".hit"));
+  let on = true, stream = null, last = "", seen = 0, at = 0, idle = Date.now(), hideAt;
+  stopScan = () => { on = false; stopScan = null; clearTimeout(hideAt); stream?.getTracks().forEach(t => t.stop()); camDraw(); syncBack(); };
+  syncBack();
+  try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } }); }
+  catch (e) { stopScan?.(); throw e; }
+  if (!on) return stream.getTracks().forEach(t => t.stop()); // stopped while the camera was starting
+  const track = stream.getVideoTracks()[0], torch = /** @type {HTMLButtonElement} */ (camBox.querySelector(".camtorch"));
   if (/** @type {any} */ (track.getCapabilities?.())?.torch) {
     torch.hidden = false;
-    torch.onclick = () => { const on = torch.getAttribute("aria-pressed") !== "true";
-      track.applyConstraints(/** @type {any} */ ({ advanced: [{ torch: on }] })); torch.setAttribute("aria-pressed", String(on)); };
+    torch.onclick = e => { e.stopPropagation(); const t = torch.getAttribute("aria-pressed") !== "true";
+      track.applyConstraints(/** @type {any} */ ({ advanced: [{ torch: t }] })); torch.setAttribute("aria-pressed", String(t)); };
   }
-  const order = []; // book ids, newest scan first; a row stays even at 0 so a − doesn't make it vanish
-  scanDraw = () => {
-    if (!Object.keys(pick.qty).length) order.length = 0; // saved: start a fresh list
-    const ids = [...new Set([...order, ...Object.keys(pick.qty).map(Number)])];
-    box.querySelector(".scanlist").innerHTML = ids.length ? `<ul class="list pick">${ids.map(id => bookRow(pick, BOOK(id))).join("")}</ul>`
-      : `<p class="muted">Hold a book's price sticker in the frame</p>`;
-    box.querySelector(".scanbar").innerHTML = totalBar(tot(pickLines(pick.qty)), "Next", "next", `<button class="btn line man" type="button" data-act="scandone">+ Manual</button>`);
-  };
-  let on = true, last = "", seen = 0, hideAt;
-  stopScan = () => { on = false; stopScan = scanDraw = null; stream.getTracks().forEach(t => t.stop()); box.remove(); render(); };
-  scanDraw(); syncBack();
   video.srcObject = stream; await video.play();
   const det = new (/** @type {any} */ (self).BarcodeDetector)();
   while (on) {
     const code = (await det.detect(video).catch(() => []))[0]?.rawValue?.trim();
-    const now = Date.now(), held = code === last && now - seen < 1500; // the same sticker still in view (or shaking) is one read
+    if (!on) break;
+    const now = Date.now(), held = code === last && (now - seen < 1500 || now - at < 4000); // still in view, or read again within 4 s (a shaky hand): one read
     if (code) seen = now;
+    if (now - idle > 60000) { stopScan(); break; } // a minute with nothing new: camera off
     if (code && !held) {
-      last = code;
-      const b = D.books.find(b => b.code === code), again = b && pick.qty[b.id]; // codes are on the books (temple's price stickers)
+      last = code; at = idle = now;
+      const b = D.books.find(b => b.code === code), again = b && S.add.qty[b.id]; // codes are on the books (temple's price stickers)
+      if (b) { // newest at the top; a repeat moves up too, so its + is at hand
+        if (!again) S.add.qty[b.id] = 1;
+        scanOrder = [b.id, ...scanOrder.filter(i => i !== b.id)];
+        render(); $("view").querySelector(".scanlist .row")?.classList.add("new");
+      }
       if (again) { // each book scans once per entry; more copies are the + on its row
-        order.splice(0, order.length, b.id, ...order.filter(i => i !== b.id));
-        scanDraw(); box.querySelector(".scanlist").scrollTop = 0;
-        box.querySelector(".scanlist .row")?.classList.add("new");
         hit.innerHTML = `<b>${SHORT(b)} already added</b><span>Use + for more copies</span>`;
         navigator.vibrate?.([60, 60, 60]); beep(300);
       } else if (b) {
-        pick.qty[b.id] = (pick.qty[b.id] || 0) + 1;
-        order.splice(0, order.length, b.id, ...order.filter(i => i !== b.id));
-        render(); box.querySelector(".scanlist").scrollTop = 0;
-        box.querySelector(".scanlist .row")?.classList.add("new");
         hit.innerHTML = `<img class="cover" src="${coverOf(b)}" alt="" onerror="this.remove()"><b>+1 ${SHORT(b)}</b><span class="lang">${b.language}</span>`;
         navigator.vibrate?.(60); beep(1200);
       } else { hit.innerHTML = `<b>Unknown code</b><span>${esc(code)}</span>`; navigator.vibrate?.([60, 60, 60]); beep(300); }
-      box.classList.toggle("ok", !!b && !again); box.classList.toggle("dup", !!again); box.classList.toggle("bad", !b); hit.hidden = false;
+      camBox.classList.toggle("ok", !!b && !again); camBox.classList.toggle("dup", !!again); camBox.classList.toggle("bad", !b); hit.hidden = false;
       hit.getAnimations().forEach(a => a.cancel()); hit.animate([{ scale: .85, opacity: 0 }, { scale: 1, opacity: 1 }], { duration: 160, easing: "ease-out" });
-      clearTimeout(hideAt); hideAt = setTimeout(() => { hit.hidden = true; box.classList.remove("ok", "dup", "bad"); }, again ? 2500 : 1200);
+      clearTimeout(hideAt); hideAt = setTimeout(() => { hit.hidden = true; camBox.classList.remove("ok", "dup", "bad"); }, again ? 2500 : 1200);
     }
     await new Promise(r => setTimeout(r, 150));
   }
