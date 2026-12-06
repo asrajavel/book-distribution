@@ -667,7 +667,7 @@ const ACTS = {
   approve: async id => { await q(sb.rpc("approve", { p_person: +id })); await load(); render(); toast("Approved"); },
   reject: id => { S.rej = +id; render(); },
   rejno: () => { S.rej = null; render(); },
-  scan,
+  scan: () => void scan().catch(e => toast(errMsg(e))), // not awaited: the scan loop runs until Done, and run() would stay busy
   scandone: () => stopScan?.(),
   rejyes: async () => { await q(sb.rpc("reject", { p_person: S.rej })); S.rej = null; await load(); render(); toast("Rejected"); },
 };
@@ -723,9 +723,9 @@ async function scan() {
         hit.innerHTML = `<img class="cover" src="${coverOf(b)}" alt="" onerror="this.remove()"><b>+1 ${SHORT(b)}</b><span class="lang">${b.language}</span>`;
         navigator.vibrate?.(60); beep(1200);
       } else { hit.innerHTML = `<b>Unknown code</b><span>${esc(code)}</span>`; navigator.vibrate?.([60, 60, 60]); beep(300); }
-      box.classList.toggle("bad", !b); hit.hidden = false;
+      box.classList.toggle("ok", !!b); box.classList.toggle("bad", !b); hit.hidden = false;
       hit.getAnimations().forEach(a => a.cancel()); hit.animate([{ scale: .85, opacity: 0 }, { scale: 1, opacity: 1 }], { duration: 160, easing: "ease-out" });
-      clearTimeout(hideAt); hideAt = setTimeout(() => { hit.hidden = true; box.classList.remove("bad"); }, 1200);
+      clearTimeout(hideAt); hideAt = setTimeout(() => { hit.hidden = true; box.classList.remove("ok", "bad"); }, 1200);
     }
     await new Promise(r => setTimeout(r, 150));
   }

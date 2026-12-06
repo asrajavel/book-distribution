@@ -144,10 +144,10 @@ h2 { margin: 8px 0 -4px; font-size: 14px; font-weight: 600; color: var(--muted);
 .scan .win i:nth-child(2) { top: -4px; right: -4px; border-width: 4px 4px 0 0; border-top-right-radius: 16px; }
 .scan .win i:nth-child(3) { bottom: -4px; left: -4px; border-width: 0 0 4px 4px; border-bottom-left-radius: 16px; }
 .scan .win i:nth-child(4) { bottom: -4px; right: -4px; border-width: 0 4px 4px 0; border-bottom-right-radius: 16px; }
-.scan:has(.hit:not([hidden])) .win i { border-color: #22c55e; }
+.scan.ok .win i { border-color: #22c55e; }
 .scan.bad .win i { border-color: #ef4444; }
 .scan .hit { display: flex; align-items: center; gap: 10px; padding: 8px 14px 8px 8px; border-radius: 12px; background: var(--surface); color: var(--fg); font-size: 18px; box-shadow: 0 4px 16px rgb(0 0 0 / .3); }
-.scan .hit[hidden] { display: none; }
+.scan .hit[hidden], .scan .round[hidden] { display: none; }
 .scan .hit .cover { width: 40px; height: 56px; }
 .scan.bad .hit { background: #fee2e2; color: #991b1b; flex-direction: column; gap: 0; padding: 8px 16px; }
 .scan .scantop { position: absolute; inset: 12px 12px auto; display: flex; justify-content: space-between; }
