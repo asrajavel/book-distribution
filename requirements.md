@@ -3,7 +3,7 @@
 An app for ISKCON temple volunteers to record the books they distribute, and for a few
 main volunteers to track books and money moving between people.
 
-Status: built and live at https://asrajavel.github.io/book-distribution/.
+Status: built and live at https://prabhupad-books.pages.dev/.
 The books are the temple's list (WYBM2026 sheet), with prices and extra titles from the Book Marathon 2026 price sheet:
 345 books in 10 languages plus kids books.
 
@@ -135,8 +135,8 @@ The books are the temple's list (WYBM2026 sheet), with prices and extra titles f
 - Plain HTML, CSS and JS modules, no build step or framework. supabase-js and Leaflet from a CDN at pinned versions.
   `// @ts-check` for editor type checks. Hand-written manifest and service worker (bump its version on each release).
 - Leaflet with OpenStreetMap's own tiles (free, no key; shows apartment and building names; light only).
-- No server: GitHub Pages at https://asrajavel.github.io/book-distribution/ (needs privacy.html there
-  for Google's consent screen), the browser talks to Supabase with the anon key.
+- No server: Cloudflare Pages at https://prabhupad-books.pages.dev/, deployed from the GitHub repo's main on each push
+  (needs privacy.html there for Google's consent screen), the browser talks to Supabase with the anon key.
   All access checks are Supabase row rules; linking a signed-up account to its person row is a database function.
 - Audit log: every insert, update and delete on every table, written by one generic database trigger
   into one table (when, who, action, table, row, old and new row, transaction). Admins read it; nobody writes it.

@@ -22,7 +22,7 @@ kind Common, Rare or Kids. Places are shared named map points. Full rules live i
 
 ## Capabilities and Constraints
 - Installable mobile-first web app (PWA), static hosting, Supabase backend. Leaflet + OpenStreetMap map.
-- Live app: `index.html` + `app.js` on GitHub Pages; the earlier mockups are in `archive/mockup/`.
+- Live app: `index.html` + `app.js` on Cloudflare Pages (prabhupad-books.pages.dev); the earlier mockups are in `archive/mockup/`.
 - No alert/confirm/prompt; popups are in-page.
 - Tabs: Distribute, Current event, Past events, Admin (admins only).
 
