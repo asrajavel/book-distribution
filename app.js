@@ -13,6 +13,7 @@ const CITY = [12.97, 77.59]; // map start when location is denied and no place i
 const D = { me: null, people: new Map(), photos: new Map(), active: new Set(), guests: new Set(), reqs: [], all: [], books: [], places: [], events: [] };
 let ME = 0; // signed-in person's id
 const TESTING = () => ME === 8; // features still being tried show only to Rajavel
+const PILOT = () => TESTING() && "BarcodeDetector" in self && S.pilot; // the scan-first Distribute, switched on beside the photo
 /** @param {any} p */
 async function q(p) { const { data, error } = await p; if (error) throw error; return data; }
 async function load() {
@@ -20,7 +21,7 @@ async function load() {
     q(sb.from("people").select("id, name, photo, approved, guest").order("name")),
     q(sb.from("books").select("id, name, short_name, language, kind, price, code").order("id")),
     q(sb.from("places").select("id, name, lat, lng")),
-    q(sb.from("events").select("id, date, place_id, host_id, started_at, closed_at, gist, event_volunteers(person_id, hours), entries(id, at, entry_lines(book_id, qty, price))")
+    q(sb.from("events").select("id, date, place_id, host_id, started_at, closed_at, gist, upi, event_volunteers(person_id, hours), entries(id, at, entry_lines(book_id, qty, price))")
       .order("date", { ascending: false }).order("id", { ascending: false })),
     D.me?.is_admin ? q(sb.rpc("admin_people")) : [], // everyone with phone and email; requests are the unapproved
   ]);
@@ -110,12 +111,13 @@ const sortedPlaces = date => S.here && date === TODAY
 
 // ---------- state ----------
 const newPick = () => ({ qty: {}, lang: "ENG" }); // books for the next entry
-const S = /** @type {any} */ ({ screen: "loading", tab: "add", add: newPick(), evf: null, adminTab: "map", period: "week", here: null });
+const S = /** @type {any} */ ({ screen: "loading", tab: "add", add: newPick(), evf: null, adminTab: "map", period: "week", here: null,
+  pilot: (() => { try { return localStorage.getItem("pilot") === "1"; } catch { return false; } })() }); // storage can be blocked: never stop the app opening
 let pick = S.add; // the form on screen: book picker, or event details
 
 function startForm() { // the Start event form; reads the location once for today's date
   if (S.evf) return S.evf;
-  S.evf = { date: TODAY, place_id: null, team: [ME] };
+  S.evf = { date: TODAY, place_id: null, team: [ME], pay: "upi", upi: lastUpi() };
   locate(() => {
     const f = S.evf, p = f && !f.place_id && f.date === TODAY && sortedPlaces(TODAY)[0];
     if (p && metres(S.here, p) <= 150) f.place_id = p.id; // preselect within 150 m
@@ -147,7 +149,7 @@ function picker(p) {
     return `<button class="chip" type="button" data-lang="${t}" aria-pressed="${t === p.lang}">${t}${n ? `<b>${n}</b>` : ""}</button>`;
   }).join("");
   const search = `<label class="field" aria-label="Search books">${ICON.search}<input id="pick-q" type="search" placeholder="Search books" data-bind="q" value="${esc(p.q)}"></label>`;
-  return `<div class="pickhead">${TESTING() && "BarcodeDetector" in self ? `<div class="srow">${search}<button class="round" type="button" data-act="scan" aria-label="Scan book">${ICON.cam}</button></div>` : search}
+  return `<div class="pickhead">${search}
     <div class="chips" role="group" aria-label="Books"><i class="cind" aria-hidden="true"></i>${chips}</div></div><div id="pick-list">${pickRows(p)}</div>`;
 }
 // One cover per title, shared by every language: covers/<book name as a slug>.webp.
@@ -193,17 +195,16 @@ const totalBar = (t, label = "Save", act = "save", pre = "") =>
   `<div class="bar"><div class="total num"><strong>${booksN(t.n)}</strong><span class="muted">${rupees(t.amt)}</span></div>
     ${pre}${label ? `<button class="btn" type="button" data-act="${act}">${label}</button>` : ""}</div>`;
 const saveBar = (label = "Save", pre = "") => `<div class="bar">${pre}<button class="btn wide" type="button" data-act="save">${label}</button></div>`;
-// Testing: the host's UPI QR with the amount filled in, full screen, for the buyer to scan. The UPI ID is the host's phone number at @upi.
-const qrBtn = () => TESTING() ? `<button class="round" type="button" data-act="qr" aria-label="Payment QR">${ICON.qr}</button>` : "";
+// Pilot: Next opens the event's UPI QR with the amount filled in, full screen, for the buyer to scan; Save is below it.
 const qrLib = () => /** @type {any} */ (self).qrcode ? Promise.resolve() : new Promise((ok, no) => document.head.append(Object.assign(document.createElement("script"),
   { src: "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js", integrity: "sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k", crossOrigin: "", onload: ok, onerror: () => no(new Error("QR needs the internet once")) })));
 function qrPage() {
-  const amt = tot(pickLines((S.screen === "edit" ? S.ed : S.add).qty)).amt;
-  const url = `upi://pay?pa=${D.me.phone}@upi&pn=${encodeURIComponent(D.me.name)}${amt ? `&am=${amt}.00` : ""}&cu=INR&tn=Books`;
+  const amt = tot(pickLines(S.add.qty)).amt, upi = cur().upi;
+  const url = `upi://pay?pa=${upi}&pn=${encodeURIComponent(D.me.name)}${amt ? `&am=${amt}.00` : ""}&cu=INR&tn=Books`;
   const q = /** @type {any} */ (self).qrcode(0, "M"); q.addData(url); q.make();
   return `<div class="qrpage"><div class="qrcard"><div class="qrwho"><div class="avatar">${face(D.me.name, D.me.photo)}</div>${esc(D.me.name)}</div>
-    ${q.createSvgTag({ scalable: true, margin: 0 })}<div class="num qramt">${rupees(amt)}</div><div class="muted">${D.me.phone}@upi</div></div>
-    <button class="btn" type="button" data-act="qrno">Back</button></div>`;
+    ${q.createSvgTag({ scalable: true, margin: 0 })}<div class="num qramt">${rupees(amt)}</div><div class="muted">${esc(upi)}</div></div>
+    <div class="two"><button class="btn soft" type="button" data-act="qrno">Back</button><button class="btn" type="button" data-act="qrsave">Save</button></div></div>`;
 }
 const delBtn = k => `<button class="btn del" type="button" data-act="del" data-arg="${k}">Delete ${k}</button>`;
 const modal = (q, no, yes, yesLabel, cls = "btn danger", sub = "") => `<div class="modal"><div class="card" role="alertdialog" aria-label="${q}"><h3>${q}</h3>${sub ? `<p class="muted" style="margin:-4px 0 0;text-align:center">${sub}</p>` : ""}
@@ -238,8 +239,16 @@ function evForm(o) {
       <li><label class="row">${ICON.cal}<span class="name">Date</span><input type="date" value="${o.date}" max="${TODAY}" data-bind="date" aria-label="Date"></label></li>
       <li><button class="row" type="button" data-act="places">${ICON.pin}<span class="name">Place</span><span class="val">${o.place_id ? PLACE(o.place_id) : "Choose"}</span>${ICON.next}</button></li></ul>
     ${sec("Volunteers", "people", ICON.plus, "Add volunteers")}
-    ${teamList(o)}`;
+    ${teamList(o)}${payForm(o)}`;
 }
+// Testing: Cash or UPI for the event. UPI shows the host's UPI ID (the last one used), which the payment QR pays.
+const UPI_RE = /^[A-Za-z0-9._-]{2,64}@[A-Za-z0-9.-]{2,64}$/; // as the events.upi check
+const lastUpi = () => D.events.find(e => e.host_id === ME && e.upi)?.upi || "";
+const upiOf = f => TESTING() && f.pay === "upi" ? (f.upi || "").trim() : null; // null = cash
+const payForm = o => !TESTING() ? "" : `${sec("Payment")}<div class="seg" role="group" aria-label="Payment"><i class="cind" aria-hidden="true"></i>${
+  [["cash", "Cash"], ["upi", "UPI"]].map(([k, l]) => `<button type="button" data-act="pay" data-arg="${k}" aria-pressed="${o.pay === k}">${l}</button>`).join("")}</div>
+  ${o.pay === "upi" ? `<label class="field"><input type="text" inputmode="email" autocapitalize="off" autocomplete="off" spellcheck="false"
+    placeholder="UPI ID, eg name@okhdfcbank" data-bind="upi" value="${esc(o.upi)}" aria-label="UPI ID"></label>` : ""}`;
 // One event: details, hours once closed, and its entries newest first. Only the host can edit.
 function evBody(ev) {
   const mine = ev.host_id === ME;
@@ -321,7 +330,7 @@ const VIEWS = {
   add: () => {
     const ev = cur();
     if (!ev) return { title: "Start event", me: true, body: evForm(startForm()), bar: saveBar("Start event") };
-    return { title: "Book distribution", me: true, bar: totalBar(tot(pickLines(S.add.qty)), "Save", "save", qrBtn()),
+    return { title: "Book distribution", me: true, bar: PILOT() ? totalBar(tot(pickLines(S.add.qty)), "Done", "scan") : totalBar(tot(pickLines(S.add.qty))), pilot: TESTING() && "BarcodeDetector" in self,
       body: picker(S.add) };
   },
   event: () => {
@@ -335,7 +344,7 @@ const VIEWS = {
     return { title: "History", me: true, body: rows.length ? evList(rows) : EMPTY("No past events") };
   },
   pastev: () => { const ev = evOf(S.pv); return { title: "Event", back: S.pvBack, body: evBody(ev), bar: totalBar(tot(evLines(ev)), "") }; },
-  edit: () => ({ title: S.ed.entry ? "Edit entry" : "Add entry", back: S.ed.back, bar: totalBar(tot(pickLines(S.ed.qty)), "Save", "save", (S.ed.entry ? delBtn("entry") : "") + qrBtn()),
+  edit: () => ({ title: S.ed.entry ? "Edit entry" : "Add entry", back: S.ed.back, bar: totalBar(tot(pickLines(S.ed.qty)), "Save", "save", S.ed.entry ? delBtn("entry") : ""),
     body: picker(S.ed) + (S.ed.entry ? delModal("Delete entry?") : "") }),
   evedit: () => {
     const ev = evOf(S.ef.ev), n = ev.entries.length;
@@ -459,6 +468,7 @@ function render() {
       ${v.back ? `<button class="round" type="button" data-act="back" aria-label="Back">${ICON.back}</button>` : ""}
       <h1>${v.title}</h1>
       ${v.add ? `<button class="round add" type="button" data-act="${v.add[0]}" aria-label="${v.add[1]}">${ICON.plus}</button>` : ""}
+      ${v.pilot ? `<button class="round${S.pilot ? " add" : ""}" type="button" data-act="pilot" aria-pressed="${!!S.pilot}" aria-label="Scan first">${ICON.cam}</button>` : ""}
       ${v.me ? `<button class="round" type="button" data-act="account" aria-label="Account">${face(D.me.name, D.me.photo)}</button>` : ""}</header>`;
   S.backTo = v.back;
   const open = !!$("view").querySelector(".modal"); // a popup already showing doesn't animate again
@@ -503,7 +513,7 @@ function render() {
 const backAct = () => stopScan ? stopScan : S.qr ? ACTS.qrno : S.leave ? ACTS.keep : S.del ? ACTS.delno : S.rej ? ACTS.rejno : S.rn ? ACTS.rnno : S.acct ? ACTS.acctno : S.screen === "hours" && S.hrs.sure ? ACTS.unsure
   : S.backTo ? ACTS.back : S.tab !== "add" ? () => toTab("add") : null; // like Android apps: other tabs go back to Distribute, then out
 // Leaving Edit entry or Edit event with changes asks first.
-const evKey = f => JSON.stringify([f.date, f.place_id, [...f.team].sort()]);
+const evKey = f => JSON.stringify([f.date, f.place_id, [...f.team].sort(), upiOf(f)]);
 const qtyKey = qty => JSON.stringify(Object.entries(qty).sort());
 const dirty = () => S.screen === "edit" ? qtyKey(S.ed.qty) !== S.ed.orig : S.screen === "evedit" ? evKey(S.ef) !== S.ef.orig : false;
 const leave = fn => { if (dirty()) { S.leave = fn; render(); } else fn(); };
@@ -513,7 +523,7 @@ function syncBack() {
   else if (!backAct() && guard) { guard = false; skip = true; history.back(); } // drop it, or back would do nothing once
 }
 window.addEventListener("popstate", () => {
-  if (skip) { skip = false; return; }
+  if (skip) { skip = false; guard = false; return syncBack(); } // a popup opened while the drop was on its way: add the entry back
   guard = false;
   if (busy) return syncBack(); // mid-save: stay put
   backAct()?.();
@@ -522,9 +532,10 @@ const toTab = a => { S.tab = a; go(a, "fade"); }; // after a save or delete: not
 // Deeper screens slide in from the right, back slides them out, tabs fade (where the browser has View Transitions).
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 function go(screen, dir = screen === S.backTo ? "back" : "fwd") {
+  if (stopScan && screen !== "add") stopScan();
   S.screen = screen; S.qr = false; S.del = null; S.rej = null; S.acct = false; S.leave = null;
   if (pick) pick.more = false; // "More books" folds on leaving the screen
-  const show = () => { render(); window.scrollTo(0, 0); };
+  const show = () => { render(); window.scrollTo(0, 0); if (screen === "add" && PILOT() && cur() && !stopScan) ACTS.scan(); };
   if (!document.startViewTransition || still.matches) return show();
   document.documentElement.dataset.nav = dir;
   document.startViewTransition(show);
@@ -543,12 +554,19 @@ async function save() {
   if (s === "add" && !ev) {
     const f = S.evf;
     if (!f.place_id) return toast("Choose a place");
-    try { await q(sb.rpc("start_event", { p_date: f.date, p_place: f.place_id, p_volunteers: f.team })); }
+    const upi = upiOf(f);
+    if (upi !== null && !UPI_RE.test(upi)) return toast(upi ? "Check the UPI ID" : "Enter your UPI ID");
+    try {
+      const id = await q(sb.rpc("start_event", { p_date: f.date, p_place: f.place_id, p_volunteers: f.team }));
+      if (upi) await q(sb.from("events").update({ upi }).eq("id", id));
+    }
     catch (e) { // started on another phone (or tab) after this one loaded: show that event
       if (!/one_open_event_per_host/.test(e?.message)) throw e;
       S.evf = null; await load(); render(); return toast("You already have an event running");
     }
-    S.evf = null; await load(); render(); return toast("Event started");
+    S.evf = null; await load(); render(); toast("Event started");
+    if (PILOT()) ACTS.scan();
+    return;
   }
   if (s === "add") {
     if (!tot(pickLines(S.add.qty)).n) return toast("Add at least one book");
@@ -559,8 +577,10 @@ async function save() {
     S.flash = await q(sb.rpc("save_entry", { p_event: S.ed.ev, p_lines: lineArg(S.ed.qty), p_entry: S.ed.entry })); // books not listed are removed
     await load(); go(S.ed.back);
   } else if (s === "evedit") {
-    const f = S.ef;
+    const f = S.ef, upi = upiOf(f);
+    if (upi !== null && !UPI_RE.test(upi)) return toast(upi ? "Check the UPI ID" : "Enter your UPI ID");
     await q(sb.rpc("update_event", { p_event: f.ev, p_date: f.date, p_place: f.place_id, p_volunteers: f.team }));
+    if (TESTING() && upi !== (evOf(f.ev).upi ?? null)) await q(sb.from("events").update({ upi }).eq("id", f.ev));
     await load(); go(f.back);
   } else if (s === "hours") {
     const e = evOf(S.hrs.ev), h = S.hrs.h;
@@ -641,7 +661,7 @@ const ACTS = {
     }
     toast("Deleted");
   },
-  evedit: () => { const ev = S.screen === "pastev" ? evOf(S.pv) : cur(); S.ef = { ev: ev.id, back: S.screen, date: ev.date, place_id: ev.place_id, team: [...ev.team] }; S.ef.orig = evKey(S.ef); go("evedit"); },
+  evedit: () => { const ev = S.screen === "pastev" ? evOf(S.pv) : cur(); S.ef = { ev: ev.id, back: S.screen, date: ev.date, place_id: ev.place_id, team: [...ev.team], pay: ev.upi ? "upi" : "cash", upi: ev.upi || lastUpi() }; S.ef.orig = evKey(S.ef); go("evedit"); },
   // Close: everyone's hours start at the time since the event started, rounded to half an hour.
   close: () => {
     if (tot(pickLines(S.add.qty)).n) return toast("Save the books on Distribute first");
@@ -675,8 +695,20 @@ const ACTS = {
   rejno: () => { S.rej = null; render(); },
   scan: () => void scan().catch(e => toast(errMsg(e))), // not awaited: the scan loop runs until Done, and run() would stay busy
   scandone: () => stopScan?.(),
-  qr: async () => { await qrLib(); S.qr = true; render(); },
-  qrno: () => { S.qr = false; render(); },
+  pay: k => { pick.pay = k; render(); },
+  pilot: () => {
+    S.pilot = !S.pilot; try { localStorage.setItem("pilot", S.pilot ? "1" : ""); } catch {}
+    if (!S.pilot) stopScan?.();
+    render(); if (PILOT() && cur()) ACTS.scan();
+  },
+  // Pilot: Next saves a cash sale at once; a UPI sale shows the QR first.
+  next: async () => {
+    if (!tot(pickLines(S.add.qty)).n) return toast("Scan a book first");
+    if (!cur().upi) return save();
+    await qrLib(); stopScan?.(); S.qr = true; render();
+  },
+  qrno: () => { S.qr = false; render(); if (PILOT()) ACTS.scan(); },
+  qrsave: async () => { await save(); S.qr = false; render(); if (PILOT()) ACTS.scan(); },
   rejyes: async () => { await q(sb.rpc("reject", { p_person: S.rej })); S.rej = null; await load(); render(); toast("Rejected"); },
 };
 
@@ -706,22 +738,31 @@ async function scan() {
   }
   const order = []; // book ids, newest scan first; a row stays even at 0 so a − doesn't make it vanish
   scanDraw = () => {
+    if (!Object.keys(pick.qty).length) order.length = 0; // saved: start a fresh list
     const ids = [...new Set([...order, ...Object.keys(pick.qty).map(Number)])];
     box.querySelector(".scanlist").innerHTML = ids.length ? `<ul class="list pick">${ids.map(id => bookRow(pick, BOOK(id))).join("")}</ul>`
       : `<p class="muted">Hold a book's price sticker in the frame</p>`;
-    box.querySelector(".scanbar").innerHTML = totalBar(tot(pickLines(pick.qty)), "Done", "scandone");
+    box.querySelector(".scanbar").innerHTML = totalBar(tot(pickLines(pick.qty)), "Next", "next", `<button class="btn line man" type="button" data-act="scandone">+ Manual</button>`);
   };
-  let on = true, last = "", lastAt = 0, hideAt;
+  let on = true, last = "", seen = 0, hideAt;
   stopScan = () => { on = false; stopScan = scanDraw = null; stream.getTracks().forEach(t => t.stop()); box.remove(); render(); };
   scanDraw(); syncBack();
   video.srcObject = stream; await video.play();
   const det = new (/** @type {any} */ (self).BarcodeDetector)();
   while (on) {
     const code = (await det.detect(video).catch(() => []))[0]?.rawValue?.trim();
-    if (code && (code !== last || Date.now() - lastAt > 2000)) { // the same sticker held in view counts once every 2 s
-      last = code; lastAt = Date.now();
-      const b = D.books.find(b => b.code === code); // codes are on the books (temple's price stickers)
-      if (b) {
+    const now = Date.now(), held = code === last && now - seen < 1500; // the same sticker still in view (or shaking) is one read
+    if (code) seen = now;
+    if (code && !held) {
+      last = code;
+      const b = D.books.find(b => b.code === code), again = b && pick.qty[b.id]; // codes are on the books (temple's price stickers)
+      if (again) { // each book scans once per entry; more copies are the + on its row
+        order.splice(0, order.length, b.id, ...order.filter(i => i !== b.id));
+        scanDraw(); box.querySelector(".scanlist").scrollTop = 0;
+        box.querySelector(".scanlist .row")?.classList.add("new");
+        hit.innerHTML = `<b>${SHORT(b)} already added</b><span>Use + for more copies</span>`;
+        navigator.vibrate?.([60, 60, 60]); beep(300);
+      } else if (b) {
         pick.qty[b.id] = (pick.qty[b.id] || 0) + 1;
         order.splice(0, order.length, b.id, ...order.filter(i => i !== b.id));
         render(); box.querySelector(".scanlist").scrollTop = 0;
@@ -729,9 +770,9 @@ async function scan() {
         hit.innerHTML = `<img class="cover" src="${coverOf(b)}" alt="" onerror="this.remove()"><b>+1 ${SHORT(b)}</b><span class="lang">${b.language}</span>`;
         navigator.vibrate?.(60); beep(1200);
       } else { hit.innerHTML = `<b>Unknown code</b><span>${esc(code)}</span>`; navigator.vibrate?.([60, 60, 60]); beep(300); }
-      box.classList.toggle("ok", !!b); box.classList.toggle("bad", !b); hit.hidden = false;
+      box.classList.toggle("ok", !!b && !again); box.classList.toggle("dup", !!again); box.classList.toggle("bad", !b); hit.hidden = false;
       hit.getAnimations().forEach(a => a.cancel()); hit.animate([{ scale: .85, opacity: 0 }, { scale: 1, opacity: 1 }], { duration: 160, easing: "ease-out" });
-      clearTimeout(hideAt); hideAt = setTimeout(() => { hit.hidden = true; box.classList.remove("ok", "bad"); }, 1200);
+      clearTimeout(hideAt); hideAt = setTimeout(() => { hit.hidden = true; box.classList.remove("ok", "dup", "bad"); }, again ? 2500 : 1200);
     }
     await new Promise(r => setTimeout(r, 150));
   }
@@ -774,6 +815,7 @@ document.addEventListener("input", e => { // keep typed values without redrawing
   else if (bind === "rn") S.rn.name = v;
   else if (bind === "aq") { S.aq = v; $("ap-list").innerHTML = adminPlaceRows(); }
   else if (bind === "date") pick.date = v;
+  else if (bind === "upi") pick.upi = v;
 });
 
 // ---------- start ----------

@@ -132,7 +132,7 @@ h2 { margin: 8px 0 -4px; font-size: 14px; font-weight: 600; color: var(--muted);
 /* admin */
 .map { isolation: isolate; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; } /* keeps Leaflet's z-index 400+ layers under popups and toasts */
 .qrpage { position: fixed; inset: 0; max-width: 430px; margin: 0 auto; z-index: 10; background: var(--bg); display: grid; place-items: center; padding: 24px 20px 88px; }
-.qrpage > .btn { position: absolute; left: 16px; right: 16px; bottom: 12px; }
+.qrpage > .two { position: absolute; left: 16px; right: 16px; bottom: 12px; }
 .qrcard { width: 100%; max-width: 400px; background: var(--surface); border-radius: 24px; padding: 24px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
 .qrwho { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-size: 24px; font-weight: 600; }
 .qrcard svg { width: 100%; height: auto; background: #fff; padding: 8px; }
@@ -152,10 +152,12 @@ h2 { margin: 8px 0 -4px; font-size: 14px; font-weight: 600; color: var(--muted);
 .scan .win i:nth-child(4) { bottom: -4px; right: -4px; border-width: 0 4px 4px 0; border-bottom-right-radius: 16px; }
 .scan.ok .win i { border-color: #22c55e; }
 .scan.bad .win i { border-color: #ef4444; }
+.scan.dup .win i { border-color: #f59e0b; }
 .scan .hit { display: flex; align-items: center; gap: 10px; padding: 8px 14px 8px 8px; border-radius: 12px; background: var(--surface); color: var(--fg); font-size: 18px; box-shadow: 0 4px 16px rgb(0 0 0 / .3); }
 .scan .hit[hidden], .scan .round[hidden] { display: none; }
 .scan .hit .cover { width: 40px; height: 56px; }
 .scan.bad .hit { background: #fee2e2; color: #991b1b; flex-direction: column; gap: 0; padding: 8px 16px; }
+.scan.dup .hit { background: #fef3c7; color: #92400e; flex-direction: column; gap: 0; padding: 8px 16px; text-align: center; }
 .scan .scantop { position: absolute; inset: 12px 12px auto; display: flex; justify-content: space-between; }
 .scan .scantop .round { background: rgb(0 0 0 / .45); color: #fff; border: 0; }
 .scan .scantop .round[aria-pressed="true"] { background: #fff; color: #000; }
@@ -305,6 +307,7 @@ h2 { margin: 8px 0 -4px; font-size: 14px; font-weight: 600; color: var(--muted);
 .std .btn.soft { background: var(--accent-soft); color: var(--accent); }
 .std .btn.line { border: 0; background: var(--surface); }
 .std .btn.del { border: 0; background: var(--surface); }
+.std .btn.man { padding: 0 14px; font-size: 15px; font-weight: 500; } /* rarely used: smaller and quieter than Next */
 .std .modal .card { border-radius: 14px; }
 .std .modal h3 { font-family: var(--text); font-size: 18px; }
 .std .center h1 { font-family: var(--text); font-size: 34px; letter-spacing: -0.02em; }

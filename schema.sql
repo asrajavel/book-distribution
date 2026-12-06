@@ -49,7 +49,8 @@ create table events (
   host_id     bigint not null references people,
   started_at  timestamptz not null default now(),
   closed_at   timestamptz,                                           -- null while open
-  gist        text check (char_length(gist) <= 500)                  -- how it went, set on close (optional)
+  gist        text check (char_length(gist) <= 500),                 -- how it went, set on close (optional)
+  upi         text check (upi ~ '^[A-Za-z0-9._-]{2,64}@[A-Za-z0-9.-]{2,64}$') -- host's UPI ID for the payment QR; null = cash
 );
 create unique index one_open_event_per_host on events (host_id) where closed_at is null;
 
@@ -318,7 +319,7 @@ revoke all on all functions in schema public, private from public, anon, authent
 grant select (id, name, photo, approved, guest) on people      to authenticated;  -- phone and email stay private
 grant select                        on books            to authenticated;
 grant select, insert (name, lat, lng), update (name) on places to authenticated;
-grant select, delete, update (date, place_id) on events to authenticated;
+grant select, delete, update (date, place_id, upi) on events to authenticated;
 grant select, delete, insert (event_id, person_id), update (hours) on event_volunteers to authenticated;
 grant select, delete                on entries          to authenticated;
 grant select                        on entry_lines      to authenticated;

@@ -43,6 +43,11 @@ begin
   if t is distinct from 'FG99998' then raise exception 'book code read as %', t; end if;
   begin update books set code = 'FG99999' where id = bk1; raise exception 'changed a book code';
   exception when insufficient_privilege then null; end;
+  update events set upi = 'host.a@okhdfc' where id = ev;
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'host could not set UPI ID'; end if;
+  begin update events set upi = '9999999999' where id = ev; raise exception 'bad UPI ID saved';
+  exception when check_violation then null; end;
 
   -- B: open event is hidden, can't record, can start own
   perform set_config('request.jwt.claims', json_build_object('sub', ub, 'email', 't_b@x.test', 'role', 'authenticated')::text, true);
@@ -71,6 +76,11 @@ begin
   update events set date = current_date - 1 where id = ev;
   get diagnostics n = row_count;
   if n <> 0 then raise exception 'volunteer edited event'; end if;
+  update events set upi = 'b@okaxis' where id = ev;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'volunteer changed UPI ID'; end if;
+  select upi into t from events where id = ev;
+  if t is distinct from 'host.a@okhdfc' then raise exception 'UPI ID read as %', t; end if;
   delete from entries where event_id = ev;
   get diagnostics n = row_count;
   if n <> 0 then raise exception 'volunteer deleted entry'; end if;
