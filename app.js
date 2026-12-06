@@ -675,7 +675,12 @@ const ACTS = {
 // Scan: the camera reads the barcode on the price sticker (e.g. FG00805) and adds one of that book. Android Chrome only (BarcodeDetector).
 // Camera on top with a framed window; a sheet below lists the books entered, newest scan first, with the usual − count +.
 // ponytail: one sample code; the rest of the sheet's FG codes come later (a code column on books).
-const CODES = { FG00805: 55 }; // Hin - Krishna book (hb) dlx
+const CODES = {
+  FG00805: 55, // Hin - Krishna book (hb) dlx
+  FG00030: 129, // Eng - Laws of Nature
+  FG00057: 112, // Eng - Beyond Illusion and Doubt
+  FG00053: 158, // Eng - Topmost Yoga System
+};
 let stopScan = null, scanDraw = null;
 const beep = f => { // a short tone: high for a book, low for an unknown code
   const a = beep.ctx ||= new AudioContext(), o = a.createOscillator(), g = a.createGain();
