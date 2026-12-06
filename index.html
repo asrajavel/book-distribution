@@ -131,7 +131,7 @@ h2 { margin: 8px 0 -4px; font-size: 14px; font-weight: 600; color: var(--muted);
 
 /* admin */
 .map { isolation: isolate; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; } /* keeps Leaflet's z-index 400+ layers under popups and toasts */
-.qrpage { position: fixed; inset: 0; z-index: 10; background: var(--bg); display: grid; place-items: center; padding: 24px 20px 88px; }
+.qrpage { position: fixed; inset: 0; max-width: 430px; margin: 0 auto; z-index: 10; background: var(--bg); display: grid; place-items: center; padding: 24px 20px 88px; }
 .qrpage > .btn { position: absolute; left: 16px; right: 16px; bottom: 12px; }
 .qrcard { width: 100%; max-width: 400px; background: var(--surface); border-radius: 24px; padding: 24px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
 .qrwho { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-size: 24px; font-weight: 600; }
@@ -141,7 +141,7 @@ h2 { margin: 8px 0 -4px; font-size: 14px; font-weight: 600; color: var(--muted);
 .modal .card { width: 100%; max-width: 340px; background: var(--surface); border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
 .modal h3 { margin: 0; font-family: var(--display); font-size: 20px; text-align: center; }
 /* scan: camera fills the screen, a framed window (outside dimmed), the entered books in a sheet below */
-.scan { position: fixed; inset: 0; z-index: 10; background: #000; }
+.scan { position: fixed; inset: 0; max-width: 430px; margin: 0 auto; z-index: 10; background: #000; }
 .scan video { position: absolute; inset: 0 0 auto; width: 100%; height: 62%; object-fit: cover; }
 .scan .win { position: absolute; left: 50%; top: 31%; translate: -50% -50%; width: min(80vw, 340px); height: 140px; border-radius: 14px;
   box-shadow: 0 0 0 100vmax rgb(0 0 0 / .5); display: grid; place-items: center; }
