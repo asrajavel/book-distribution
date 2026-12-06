@@ -170,6 +170,7 @@ h2 { margin: 8px 0 -4px; font-size: 14px; font-weight: 600; color: var(--muted);
 .app.lock { height: 100dvh; min-height: 0; }
 .app.lock #view { min-height: 0; }
 .app.lock .scanlist { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.app.lock .scanlist > li { flex: none; } /* rows keep their height; the list scrolls instead of squeezing them */
 .scanlist .row.new { animation: newrow 1s ease-out; }
 @keyframes newrow { from { background: var(--accent-soft); } }
 .btn.del { padding: 0 16px; background: var(--surface); color: var(--due); border: 1px solid var(--line); }

@@ -720,13 +720,13 @@ const ACTS = {
 
 // Pilot Distribute: a camera panel (Tap to scan), the books for this buyer in the order added, then + Manual and Next.
 // The camera reads the barcode on the price sticker (e.g. FG00805) and adds one of that book. Android Chrome only (BarcodeDetector).
-let stopScan = null, scanOrder = []; // book ids in the order added (scanned or + Manual); a row stays even at 0 so a − doesn't make it vanish
+let stopScan = null, scanOrder = []; // book ids in the order added (scanned or + Manual); a book taken down to 0 leaves the list
 const camBox = document.createElement("div");
 camBox.className = "cam";
 const camDraw = () => { camBox.className = "cam"; delete camBox.dataset.act; camBox.innerHTML = `<button class="camgo" type="button" data-act="scan">${ICON.cam}<span>Tap to scan</span></button>`; };
 function pilotBody() {
   pick = S.add;
-  if (!Object.keys(S.add.qty).length) scanOrder = []; // saved: a fresh list
+  scanOrder = scanOrder.filter(id => S.add.qty[id]); // saved, or taken down to 0: off the list
   const ids = [...new Set([...scanOrder, ...Object.keys(S.add.qty).map(Number)])];
   return `<div id="cam-slot"></div>${ids.length ? `<ul class="list pick scanlist">${ids.map(id => bookRow(S.add, BOOK(id))).join("")}</ul>`
     : `<p class="muted scanhint">Scan a book's price sticker</p>`}`;

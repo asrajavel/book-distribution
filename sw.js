@@ -2,7 +2,7 @@
 // no-cache: ask the server every time (cheap, it answers "unchanged"), so a stale browser cache never serves old files.
 // Covers are the exception: saved copy first, so tab switches show them at once.
 // Bump VERSION on each release to drop the old cache (and so a replaced cover shows).
-const VERSION = "v71";
+const VERSION = "v72";
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", e => e.waitUntil(
   caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())));
