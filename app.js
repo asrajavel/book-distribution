@@ -77,6 +77,7 @@ const ICON = {
   plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
   x: '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg>',
   cam: '<svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/></svg>',
+  torch: '<svg viewBox="0 0 24 24"><path d="M8 3h8v4l-2 3v11h-4V10L8 7zM8 7h8M12 13v2"/></svg>',
   next: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
   add: '<svg viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.500 3.500 5v13.500C7 18 10 18.500 12 20c2-1.500 5-2 8.500-1.500V5C17 4.500 14 5 12 6.500zM12 6.500V20"/></svg>',
   event: '<svg viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>',
@@ -485,6 +486,7 @@ function render() {
   if (ind && lastTi >= 0 && lastTi !== ti && !still.matches)
     ind.animate([{ transform: `translateX(${(lastTi - ti) * 100}%)` }, { transform: "none" }], { duration: 280, easing: "cubic-bezier(.2, .8, .2, 1)" });
   if (ind) lastTi = ti;
+  scanDraw?.();
   mountMap();
   syncBack();
   // Unsaved Distribute counts survive the phone closing the app (e.g. while taking a UPI payment).
@@ -492,7 +494,7 @@ function render() {
 }
 // Phone back (Android swipe or button, iPhone edge swipe): closes a popup, else does what the screen's back button does.
 // One history entry stands for "somewhere to go back to"; on a main tab there is none, so back leaves the app.
-const backAct = () => S.leave ? ACTS.keep : S.del ? ACTS.delno : S.rej ? ACTS.rejno : S.rn ? ACTS.rnno : S.acct ? ACTS.acctno : S.screen === "hours" && S.hrs.sure ? ACTS.unsure
+const backAct = () => stopScan ? stopScan : S.leave ? ACTS.keep : S.del ? ACTS.delno : S.rej ? ACTS.rejno : S.rn ? ACTS.rnno : S.acct ? ACTS.acctno : S.screen === "hours" && S.hrs.sure ? ACTS.unsure
   : S.backTo ? ACTS.back : S.tab !== "add" ? () => toTab("add") : null; // like Android apps: other tabs go back to Distribute, then out
 // Leaving Edit entry or Edit event with changes asks first.
 const evKey = f => JSON.stringify([f.date, f.place_id, [...f.team].sort()]);
@@ -666,21 +668,46 @@ const ACTS = {
   reject: id => { S.rej = +id; render(); },
   rejno: () => { S.rej = null; render(); },
   scan,
+  scandone: () => stopScan?.(),
   rejyes: async () => { await q(sb.rpc("reject", { p_person: S.rej })); S.rej = null; await load(); render(); toast("Rejected"); },
 };
 
 // Scan: the camera reads the barcode on the price sticker (e.g. FG00805) and adds one of that book. Android Chrome only (BarcodeDetector).
+// Camera on top with a framed window; a sheet below lists the books entered, newest scan first, with the usual − count +.
 // ponytail: one sample code; the rest of the sheet's FG codes come later (a code column on books).
 const CODES = { FG00805: 55 }; // Hin - Krishna book (hb) dlx
+let stopScan = null, scanDraw = null;
+const beep = f => { // a short tone: high for a book, low for an unknown code
+  const a = beep.ctx ||= new AudioContext(), o = a.createOscillator(), g = a.createGain();
+  o.frequency.value = f; g.gain.value = .15; o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + .09);
+};
 async function scan() {
   const box = document.createElement("div");
-  box.className = "modal scan";
-  box.innerHTML = `<video playsinline muted></video><button class="btn soft" type="button">Done</button>`;
-  document.body.append(box); // outside #view, so a render (the count going up) doesn't drop the camera
-  const video = box.querySelector("video"), stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } })
-    .catch(e => { box.remove(); throw e; });
-  let on = true, last = "", lastAt = 0;
-  box.querySelector("button").onclick = () => { on = false; stream.getTracks().forEach(t => t.stop()); box.remove(); };
+  box.className = "scan";
+  box.innerHTML = `<video playsinline muted></video>
+    <div class="win"><i></i><i></i><i></i><i></i><div class="hit" hidden></div></div>
+    <div class="scantop"><button class="round" type="button" data-act="scandone" aria-label="Close">${ICON.x}</button>
+      <button class="round" type="button" hidden aria-label="Torch" aria-pressed="false">${ICON.torch}</button></div>
+    <div class="sheet"><div class="scanlist"></div><div class="scanbar"></div></div>`;
+  $("app").append(box); // inside .std for its styles, outside #view, so a render (the count going up) doesn't drop the camera
+  const video = box.querySelector("video"), hit = /** @type {HTMLElement} */ (box.querySelector(".hit"));
+  const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } }).catch(e => { box.remove(); throw e; });
+  const track = stream.getVideoTracks()[0], torch = /** @type {HTMLButtonElement} */ (box.querySelector('[aria-label="Torch"]'));
+  if (/** @type {any} */ (track.getCapabilities?.())?.torch) {
+    torch.hidden = false;
+    torch.onclick = () => { const on = torch.getAttribute("aria-pressed") !== "true";
+      track.applyConstraints(/** @type {any} */ ({ advanced: [{ torch: on }] })); torch.setAttribute("aria-pressed", String(on)); };
+  }
+  const order = []; // book ids, newest scan first; a row stays even at 0 so a − doesn't make it vanish
+  scanDraw = () => {
+    const ids = [...new Set([...order, ...Object.keys(pick.qty).map(Number)])];
+    box.querySelector(".scanlist").innerHTML = ids.length ? `<ul class="list pick">${ids.map(id => bookRow(pick, BOOK(id))).join("")}</ul>`
+      : `<p class="muted">Hold a book's price sticker in the frame</p>`;
+    box.querySelector(".scanbar").innerHTML = totalBar(tot(pickLines(pick.qty)), "Done", "scandone");
+  };
+  let on = true, last = "", lastAt = 0, hideAt;
+  stopScan = () => { on = false; stopScan = scanDraw = null; stream.getTracks().forEach(t => t.stop()); box.remove(); render(); };
+  scanDraw(); syncBack();
   video.srcObject = stream; await video.play();
   const det = new (/** @type {any} */ (self).BarcodeDetector)();
   while (on) {
@@ -688,8 +715,17 @@ async function scan() {
     if (code && (code !== last || Date.now() - lastAt > 2000)) { // the same sticker held in view counts once every 2 s
       last = code; lastAt = Date.now();
       const b = BOOK(CODES[code]);
-      if (b) { pick.qty[b.id] = (pick.qty[b.id] || 0) + 1; render(); navigator.vibrate?.(60); toast(`+1 ${SHORT(b)} ${b.language}`); }
-      else toast(`Unknown code ${code}`);
+      if (b) {
+        pick.qty[b.id] = (pick.qty[b.id] || 0) + 1;
+        order.splice(0, order.length, b.id, ...order.filter(i => i !== b.id));
+        render(); box.querySelector(".scanlist").scrollTop = 0;
+        box.querySelector(".scanlist .row")?.classList.add("new");
+        hit.innerHTML = `<img class="cover" src="${coverOf(b)}" alt="" onerror="this.remove()"><b>+1 ${SHORT(b)}</b><span class="lang">${b.language}</span>`;
+        navigator.vibrate?.(60); beep(1200);
+      } else { hit.innerHTML = `<b>Unknown code</b><span>${esc(code)}</span>`; navigator.vibrate?.([60, 60, 60]); beep(300); }
+      box.classList.toggle("bad", !b); hit.hidden = false;
+      hit.getAnimations().forEach(a => a.cancel()); hit.animate([{ scale: .85, opacity: 0 }, { scale: 1, opacity: 1 }], { duration: 160, easing: "ease-out" });
+      clearTimeout(hideAt); hideAt = setTimeout(() => { hit.hidden = true; box.classList.remove("bad"); }, 1200);
     }
     await new Promise(r => setTimeout(r, 150));
   }
