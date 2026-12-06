@@ -340,6 +340,7 @@ h2 { margin: 8px 0 -4px; font-size: 14px; font-weight: 600; color: var(--muted);
 .usep { display: flex; align-items: center; gap: 12px; font-size: 16px; } .usep .btn { height: 44px; padding: 0 18px; }
 .leaflet-tooltip.n { padding: 0 4px; border: 0; background: transparent; box-shadow: none; color: #000; font-weight: 700; font-size: 13px; }
 .leaflet-tooltip.n::before { display: none; }
+.far .leaflet-tooltip.n { visibility: hidden; } /* not display:none: Leaflet centres the number by its measured size */
 .center p { margin: 0; }
 .install { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); color: var(--fg); font-size: 15px; }
 .install p { flex: 1; margin: 0; }

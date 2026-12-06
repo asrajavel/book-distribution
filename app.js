@@ -416,13 +416,18 @@ function mountMap() {
   }
   const from = ago(PERIODS[S.period][1]), by = new Map();
   D.events.filter(e => e.date >= from).forEach(e => by.set(e.place_id, (by.get(e.place_id) || 0) + tot(evLines(e)).n));
-  const max = Math.max(1, ...by.values()), pts = [];
+  const max = Math.max(1, ...by.values()), pts = [], dots = [];
   D.places.filter(p => by.get(p.id)).sort((a, b) => by.get(b.id) - by.get(a.id)).forEach(p => { // largest first, so small circles stay on top and tappable
     const n = by.get(p.id);
-    L.circleMarker([p.lat, p.lng], { radius: 8 + 22 * Math.sqrt(n / max), color: accent, weight: 1.5, fillOpacity: .28 })
+    const r = 8 + 22 * Math.sqrt(n / max);
+    dots.push([L.circleMarker([p.lat, p.lng], { radius: r, color: accent, weight: 1.5, fillOpacity: .28 })
       .bindTooltip(`${n}`, { permanent: true, direction: "center", className: "n" })
-      .bindPopup(`${esc(p.name)}: ${booksN(n)}`).addTo(map);
+      .bindPopup(`${esc(p.name)}: ${booksN(n)}`).addTo(map), r]);
     pts.push([p.lat, p.lng]);
+  });
+  map.on("zoomend", () => { // zoomed out past the city: hide numbers (nearby places overlap) and shrink circles to dots
+    const z = map.getZoom(); el.classList.toggle("far", z < 11);
+    dots.forEach(([c, r]) => c.setRadius(Math.max(3, r * Math.min(1, 1.4 ** (z - 11)))));
   });
   if (pts.length) map.fitBounds(pts, { padding: [40, 40], maxZoom: 16 }); else map.setView(cityStart(), 12);
 }
