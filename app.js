@@ -12,7 +12,7 @@ const CITY = [12.97, 77.59]; // map start when location is denied and no place i
 /** @type {{ me: any, people: Map<number, string>, books: any[], places: any[], events: any[] }} */
 const D = { me: null, people: new Map(), photos: new Map(), active: new Set(), guests: new Set(), reqs: [], all: [], books: [], places: [], events: [] };
 let ME = 0; // signed-in person's id
-const TESTING = () => ME === 8; // features still being tried show only to Rajavel
+const TESTING = () => ME === 8 || ME === 79; // features still being tried show only to Rajavel (8) and Vishwanatha Dasa (79)
 const PILOT = () => TESTING() && "BarcodeDetector" in self && S.pilot; // the scan-first Distribute, switched on beside the photo
 /** @param {any} p */
 async function q(p) { const { data, error } = await p; if (error) throw error; return data; }
@@ -112,7 +112,7 @@ const sortedPlaces = date => S.here && date === TODAY
 // ---------- state ----------
 const newPick = () => ({ qty: {}, lang: "ENG" }); // books for the next entry
 const S = /** @type {any} */ ({ screen: "loading", tab: "add", add: newPick(), evf: null, adminTab: "map", period: "week", here: null,
-  pilot: (() => { try { return localStorage.getItem("pilot") === "1"; } catch { return false; } })() }); // storage can be blocked: never stop the app opening
+  pilot: (() => { try { return localStorage.getItem("pilot") !== "0"; } catch { return true; } })() }); // on unless switched off on this phone; storage can be blocked: never stop the app opening
 let pick = S.add; // the form on screen: book picker, or event details
 
 function startForm() { // the Start event form; reads the location once for today's date
@@ -702,7 +702,7 @@ const ACTS = {
   scandone: () => stopScan?.(),
   pay: k => { pick.pay = k; render(); },
   pilot: () => {
-    S.pilot = !S.pilot; try { localStorage.setItem("pilot", S.pilot ? "1" : ""); } catch {}
+    S.pilot = !S.pilot; try { localStorage.setItem("pilot", S.pilot ? "1" : "0"); } catch {}
     stopScan?.(); render();
   },
   manual: () => go("manual"),
