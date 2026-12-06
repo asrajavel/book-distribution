@@ -109,8 +109,8 @@ The books are the temple's list (WYBM2026 sheet), with prices and extra titles f
 
 - Full names of SP SKC and the titles added from the price sheet (guessed from its short names). Kannada HKC has no price, so it isn't loaded.
   Not loaded from the price sheet: "Eng - VS" (unknown title) and "Tam - Chaitanya Charitamruta" at 200 (single book or set?).
-- No cover yet: SP SKC, Sri Chaitanya Sambhrama, Chaitanya Mahaprabhu (TEL), and kids Gopa Krishna, Dasavatara,
-  Radha Krsna, Ekalavya, Govinda Krishna, Krishna Lila (none on mayapur.store or vcgifts.in either).
+- No cover yet: SP SKC, Sri Chaitanya Sambhrama, Chaitanya Mahaprabhu (TEL), and kids Gopa Krishna, Gokula Nanda Krishna,
+  Radha and Krishna (none on mayapur.store or vcgifts.in either; Dasavatara, Govinda Krishna, Krishna Lila are photos of our copies).
   From the price sheet (not on prabhupadabookstore.com): A Friend to All, Life Story of SP, SP Brief Life Sketch, Sri Chaitanya SKC and the three Krishna SKC books,
   Mahasadhaka Avalokana, Bengali Ekadashi Mahatmya, Gita Mahatmya, Geeta Gyan, Lord Caitanya in Five Features, Preaching Is the Essence.
 - The city the map starts at when location is denied and no place is saved (`CITY` in app.js, a placeholder).
