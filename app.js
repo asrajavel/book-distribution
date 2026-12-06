@@ -167,10 +167,7 @@ function bookRow(p, b) {
 }
 // The order of the common books in every language (which books are common is the kind column).
 const MAIN = ["BG", "Krsna", "SSR", "JOSD", "SB 1", "RV", "IQ EQ SQ", "BBD", "PQPA", "SC"];
-// Kids coloring books; the other kids books are stories.
-const COLORING = ["Ayodhya", "Damodara", "Dasavatara", "Gokula", "Gokula Nanda Krishna", "Gopa Krishna", "Govinda",
-  "Govinda Krishna", "Krishna Lila", "Mahabharata", "Radha and Krishna", "Vrindavan Chandra Krishna", "Wonderful Krsna"];
-// A language shows its common books, then rare ones folded under "More books" (search shows them too). KIDS shows kids books.
+// A language shows its common books, then rare ones folded under "More books" (search shows them too). KIDS shows kids books A to Z.
 function pickRows(p) {
   const q = p.q || "", hit = b => matches(b.name, q) || matches(b.short_name || "", q);
   const here = D.books.filter(b => inTag(b, p.lang) && hit(b));
@@ -178,10 +175,6 @@ function pickRows(p) {
   const at = b => MAIN.indexOf(b.short_name);
   const main = here.filter(b => b.kind !== "rare").sort((a, b) => p.lang === "KIDS" ? label(a).localeCompare(label(b)) : at(a) - at(b)), rare = here.filter(b => b.kind === "rare").sort((a, b) => label(a).localeCompare(label(b)));
   if (!here.length) return `<ul class="list pick"><li class="empty">No book found</li></ul>`;
-  if (p.lang === "KIDS") {
-    const part = (t, bs) => bs.length ? sec(t) + `<ul class="list pick">${bs.map(b => bookRow(p, b)).join("")}</ul>` : "";
-    return part("Coloring", main.filter(b => COLORING.includes(b.name))) + part("Stories", main.filter(b => !COLORING.includes(b.name)));
-  }
   const n =Object.entries(p.qty).reduce((s, [id, k]) => s + (BOOK(+id).kind === "rare" && inTag(BOOK(+id), p.lang) ? k : 0), 0);
   const ul = bs => bs.length ? `<ul class="list pick">${bs.map(b => bookRow(p, b)).join("")}</ul>` : "";
   return ul(q ? [...main, ...rare] : main) + (!rare.length || q ? "" :

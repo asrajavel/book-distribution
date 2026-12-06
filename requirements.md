@@ -33,7 +33,7 @@ The books are the temple's list (WYBM2026 sheet), with prices and extra titles f
   Each has one fixed price and a kind: Common, Rare or Kids. No points.
   Most have the code on the temple's price sticker (FG00805), from the BM 2026 price sheet.
   Common books, in this order, in every language that has them: BG, Krsna, SSR, JOSD, SB 1, RV, IQ EQ SQ, BBD, PQPA, SC.
-  Kids books are in two groups, Coloring then Stories, each A to Z.
+  Kids books are A to Z.
   Kids books (mostly coloring books) are English only.
 - Books show by short name (BG, Krsna, SSR, Iso), else the full name; search also matches the full name,
   with the language as a muted 3-letter code (ENG).
@@ -46,7 +46,7 @@ The books are the temple's list (WYBM2026 sheet), with prices and extra titles f
   - A language tag shows the common books in that language, then the rare books
     folded under "More books" in A to Z order (shows how many are entered). Search also finds rare books.
     Folded, the rare books already entered stay listed under it. The tag row keeps its sideways scroll.
-  - KIDS shows the kids books under Coloring and Stories.
+  - KIDS shows the kids books A to Z.
   - Tap + / − on each book.
   - Search box: matches part of the name, or initials (KB = Krishna Book).
   - Testing (Rajavel only, Android Chrome): the camera beside search scans a price sticker and adds one of that book.

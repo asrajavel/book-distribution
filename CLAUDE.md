@@ -28,6 +28,7 @@ update it whenever a requirement is decided or changed.
   add is the round + (accent colour), in section headers too, never a text link; buttons at least 44px; dates come before places ("17 Nov · Market").
 - Hosting: Cloudflare Pages project prabhupad-books (Git-connected; pushing main deploys). Supabase Auth redirect list must include each
   hosting origin. Pages drops `.html` with a 308 (privacy.html -> /privacy).
+  Pages keeps serving cover files deleted from the repo: hide one with a line in `_redirects`.
 - Don't copy `../iskcon-subscriptions`' Vercel API-route design: it needed a server only because it began
   on Google Sheets (secret service-account key).
 - Backup and keep-alive: `backup.yml` in the private repo asrajavel/book-distribution-backup (secret DB_URL = Supabase session pooler URI).
