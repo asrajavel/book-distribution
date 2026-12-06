@@ -1,6 +1,7 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "app", "runtimeExecutable": "python", "runtimeArgs": ["-m", "http.server", "8000"], "port": 8000 }
+    { "name": "app", "runtimeExecutable": "powershell", "runtimeArgs": ["-NoProfile", "-Command", "Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }; python -m http.server 8000"], "port": 8000, "autoPort": false },
+    { "name": "bookstock", "runtimeExecutable": "powershell", "runtimeArgs": ["-NoProfile", "-Command", "Get-NetTCPConnection -LocalPort 8001 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }; python -m http.server 8001 -d '../book stock'"], "port": 8001, "autoPort": false }
   ]
 }

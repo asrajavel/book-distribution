@@ -33,9 +33,8 @@ update it whenever a requirement is decided or changed.
   instead of the field: click the field by coordinates (getBoundingClientRect), check its value with JS, reload to confirm a save.
 - `impeccable detect` can't see screens built in app.js and only reaches the sign-in page on localhost:
   review the app by walking its screens at phone size instead.
-- `.claude/launch.json` hard-codes port 8000 in its arguments. If another session's preview holds 8000, preview_start
-  moves to another port but the server never starts there: stop the other preview first.
-  If it's not one of yours, find the python http.server holding it (`Get-NetTCPConnection -LocalPort 8000`) and stop that process.
+- preview_start "app" never moves off port 8000 and stops any stray server holding it. If another chat's preview holds 8000,
+  preview_start refuses: ask the user to stop that preview, don't kill it.
 - Covers come from prabhupadabookstore.com (product images), saved as `covers/<book-name-slug>.webp` with white borders trimmed.
 - On the map screen, `window.map` is the #map div, not Leaflet's map (that one is module-scoped); to move the map from JS,
   focus #map and send keydown `+`/`-`/arrow keys.
