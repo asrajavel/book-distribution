@@ -50,6 +50,7 @@ The books are the temple's list (WYBM2026 sheet), with prices and extra titles f
   - Tap + / − on each book.
   - Search box: matches part of the name, or initials (KB = Krishna Book).
   - Testing (Rajavel only, Android Chrome): the camera beside search scans a price sticker and adds one of that book.
+  - Testing (Rajavel only): a QR button beside Save shows the host's UPI QR (phone@upi) with the total filled in, full screen.
   - Starts at zero. Save adds an entry to the event, stays on the page, shows "Saved", and clears the quantities.
     Unsaved quantities are kept on the phone, so they survive the app being closed.
 - **Current event:** event details (editable), its entries newest first (each editable), total.

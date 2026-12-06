@@ -76,6 +76,7 @@ const ICON = {
   back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
   plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
   x: '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg>',
+  qr: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2M20 14v6h-6v-2M17 17h0"/></svg>',
   cam: '<svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/></svg>',
   torch: '<svg viewBox="0 0 24 24"><path d="M8 3h8v4l-2 3v11h-4V10L8 7zM8 7h8M12 13v2"/></svg>',
   next: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
@@ -199,6 +200,18 @@ const totalBar = (t, label = "Save", act = "save", pre = "") =>
   `<div class="bar"><div class="total num"><strong>${booksN(t.n)}</strong><span class="muted">${rupees(t.amt)}</span></div>
     ${pre}${label ? `<button class="btn" type="button" data-act="${act}">${label}</button>` : ""}</div>`;
 const saveBar = (label = "Save", pre = "") => `<div class="bar">${pre}<button class="btn wide" type="button" data-act="save">${label}</button></div>`;
+// Testing: the host's UPI QR with the amount filled in, full screen, for the buyer to scan. The UPI ID is the host's phone number at @upi.
+const qrBtn = () => TESTING() ? `<button class="round" type="button" data-act="qr" aria-label="Payment QR">${ICON.qr}</button>` : "";
+const qrLib = () => /** @type {any} */ (self).qrcode ? Promise.resolve() : new Promise((ok, no) => document.head.append(Object.assign(document.createElement("script"),
+  { src: "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js", integrity: "sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k", crossOrigin: "", onload: ok, onerror: () => no(new Error("QR needs the internet once")) })));
+function qrPage() {
+  const amt = tot(pickLines((S.screen === "edit" ? S.ed : S.add).qty)).amt;
+  const url = `upi://pay?pa=${D.me.phone}@upi&pn=${encodeURIComponent(D.me.name)}${amt ? `&am=${amt}.00` : ""}&cu=INR&tn=Books`;
+  const q = /** @type {any} */ (self).qrcode(0, "M"); q.addData(url); q.make();
+  return `<div class="qrpage"><div class="qrcard"><div class="qrwho"><div class="avatar">${face(D.me.name, D.me.photo)}</div>${esc(D.me.name)}</div>
+    ${q.createSvgTag({ scalable: true, margin: 0 })}<div class="num qramt">${rupees(amt)}</div><div class="muted">${D.me.phone}@upi</div></div>
+    <button class="btn" type="button" data-act="qrno">Back</button></div>`;
+}
 const delBtn = k => `<button class="btn del" type="button" data-act="del" data-arg="${k}">Delete ${k}</button>`;
 const modal = (q, no, yes, yesLabel, cls = "btn danger", sub = "") => `<div class="modal"><div class="card" role="alertdialog" aria-label="${q}"><h3>${q}</h3>${sub ? `<p class="muted" style="margin:-4px 0 0;text-align:center">${sub}</p>` : ""}
   <div class="two"><button class="btn soft" type="button" data-act="${no}">Cancel</button><button class="${cls}" type="button" data-act="${yes}">${yesLabel}</button></div></div></div>`;
@@ -315,7 +328,7 @@ const VIEWS = {
   add: () => {
     const ev = cur();
     if (!ev) return { title: "Start event", me: true, body: evForm(startForm()), bar: saveBar("Start event") };
-    return { title: "Book distribution", me: true, bar: totalBar(tot(pickLines(S.add.qty))),
+    return { title: "Book distribution", me: true, bar: totalBar(tot(pickLines(S.add.qty)), "Save", "save", qrBtn()),
       body: picker(S.add) };
   },
   event: () => {
@@ -329,7 +342,7 @@ const VIEWS = {
     return { title: "History", me: true, body: rows.length ? evList(rows) : EMPTY("No past events") };
   },
   pastev: () => { const ev = evOf(S.pv); return { title: "Event", back: S.pvBack, body: evBody(ev), bar: totalBar(tot(evLines(ev)), "") }; },
-  edit: () => ({ title: S.ed.entry ? "Edit entry" : "Add entry", back: S.ed.back, bar: totalBar(tot(pickLines(S.ed.qty)), "Save", "save", S.ed.entry ? delBtn("entry") : ""),
+  edit: () => ({ title: S.ed.entry ? "Edit entry" : "Add entry", back: S.ed.back, bar: totalBar(tot(pickLines(S.ed.qty)), "Save", "save", (S.ed.entry ? delBtn("entry") : "") + qrBtn()),
     body: picker(S.ed) + (S.ed.entry ? delModal("Delete entry?") : "") }),
   evedit: () => {
     const ev = evOf(S.ef.ev), n = ev.entries.length;
@@ -460,7 +473,7 @@ function render() {
   const same = $("view").dataset.screen === S.screen;
   const was = same ? [...$("view").querySelectorAll(".cind")].map(c => [c.offsetLeft, c.offsetWidth, c.parentElement.scrollLeft]) : [];
   $("view").innerHTML = head + v.body + (S.acct ? modal(esc(D.me.name), "acctno", "signout", "Sign out", "btn soft") : "")
-    + (S.leave ? modal("Discard changes?", "keep", "discard", "Discard") : "");
+    + (S.leave ? modal("Discard changes?", "keep", "discard", "Discard") : "") + (S.qr ? qrPage() : "");
   $("view").dataset.screen = S.screen;
   $("view").querySelectorAll(".cind").forEach((/** @type {HTMLElement} */ pill, i) => {
     const row = /** @type {HTMLElement} */ (pill.parentElement), from = was[i];
@@ -494,7 +507,7 @@ function render() {
 }
 // Phone back (Android swipe or button, iPhone edge swipe): closes a popup, else does what the screen's back button does.
 // One history entry stands for "somewhere to go back to"; on a main tab there is none, so back leaves the app.
-const backAct = () => stopScan ? stopScan : S.leave ? ACTS.keep : S.del ? ACTS.delno : S.rej ? ACTS.rejno : S.rn ? ACTS.rnno : S.acct ? ACTS.acctno : S.screen === "hours" && S.hrs.sure ? ACTS.unsure
+const backAct = () => stopScan ? stopScan : S.qr ? ACTS.qrno : S.leave ? ACTS.keep : S.del ? ACTS.delno : S.rej ? ACTS.rejno : S.rn ? ACTS.rnno : S.acct ? ACTS.acctno : S.screen === "hours" && S.hrs.sure ? ACTS.unsure
   : S.backTo ? ACTS.back : S.tab !== "add" ? () => toTab("add") : null; // like Android apps: other tabs go back to Distribute, then out
 // Leaving Edit entry or Edit event with changes asks first.
 const evKey = f => JSON.stringify([f.date, f.place_id, [...f.team].sort()]);
@@ -516,7 +529,7 @@ const toTab = a => { S.tab = a; go(a, "fade"); }; // after a save or delete: not
 // Deeper screens slide in from the right, back slides them out, tabs fade (where the browser has View Transitions).
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 function go(screen, dir = screen === S.backTo ? "back" : "fwd") {
-  S.screen = screen; S.del = null; S.rej = null; S.acct = false; S.leave = null;
+  S.screen = screen; S.qr = false; S.del = null; S.rej = null; S.acct = false; S.leave = null;
   if (pick) pick.more = false; // "More books" folds on leaving the screen
   const show = () => { render(); window.scrollTo(0, 0); };
   if (!document.startViewTransition || still.matches) return show();
@@ -669,6 +682,8 @@ const ACTS = {
   rejno: () => { S.rej = null; render(); },
   scan: () => void scan().catch(e => toast(errMsg(e))), // not awaited: the scan loop runs until Done, and run() would stay busy
   scandone: () => stopScan?.(),
+  qr: async () => { await qrLib(); S.qr = true; render(); },
+  qrno: () => { S.qr = false; render(); },
   rejyes: async () => { await q(sb.rpc("reject", { p_person: S.rej })); S.rej = null; await load(); render(); toast("Rejected"); },
 };
 
