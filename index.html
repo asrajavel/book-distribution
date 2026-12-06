@@ -141,7 +141,7 @@ h2 { margin: 8px 0 -4px; font-size: 14px; font-weight: 600; color: var(--muted);
 .modal .card { width: 100%; max-width: 340px; background: var(--surface); border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
 .modal h3 { margin: 0; font-family: var(--display); font-size: 20px; text-align: center; }
 /* pilot Distribute: the camera panel (Tap to scan, or the camera with a framed window), the scanned books below */
-.cam { position: relative; flex: none; height: 32vh; min-height: 190px; border-radius: 16px; overflow: hidden; background: var(--surface); display: grid; place-items: center; }
+.cam { position: relative; flex: none; height: 44vh; min-height: 240px; border-radius: 16px; overflow: hidden; background: var(--surface); display: grid; place-items: center; }
 .cam.on { background: #111; }
 .camgo { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; border: 0; background: none; color: var(--accent); font-size: 17px; font-weight: 600; }
 .camgo svg { width: 44px; height: 44px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
@@ -162,9 +162,10 @@ h2 { margin: 8px 0 -4px; font-size: 14px; font-weight: 600; color: var(--muted);
 .cam.bad .hit { background: #fee2e2; color: #991b1b; flex-direction: column; gap: 0; padding: 8px 16px; }
 .cam.dup .hit { background: #fef3c7; color: #92400e; flex-direction: column; gap: 0; padding: 8px 16px; text-align: center; }
 .cam.on { cursor: pointer; }
-.cam .camtorch { position: absolute; top: 10px; left: 10px; background: rgb(0 0 0 / .45); color: #fff; border: 0; }
+.std .cam .camtorch { position: absolute; top: 4px; left: 4px; background: none; color: rgb(255 255 255 / .8); border: 0; } /* just the icon: 44px to tap, quiet to look at */
+.cam .camtorch svg { width: 18px; height: 18px; }
 .cam .camstop { position: absolute; bottom: 10px; left: 50%; translate: -50% 0; padding: 4px 12px; border-radius: 999px; background: rgb(0 0 0 / .45); color: #fff; font-size: 13px; pointer-events: none; }
-.cam .camtorch[aria-pressed="true"] { background: #fff; color: #000; }
+.std .cam .camtorch[aria-pressed="true"] { color: #fde047; }
 .scanhint { text-align: center; margin: 16px 0; }
 .scanlist .row.new { animation: newrow 1s ease-out; }
 @keyframes newrow { from { background: var(--accent-soft); } }
