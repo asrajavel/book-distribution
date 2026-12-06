@@ -31,6 +31,7 @@ The books are the temple's list (WYBM2026 sheet), with prices and extra titles f
   Current event is greyed out while there is no open event.
 - **Books:** a title in a language (Bhagavad Gita in Tamil, English, Hindi, Kannada, ...).
   Each has one fixed price and a kind: Common, Rare or Kids. No points.
+  Most have the code on the temple's price sticker (FG00805), from the BM 2026 price sheet.
   Common books, in this order, in every language that has them: BG, Krsna, SSR, JOSD, SB 1, RV, IQ EQ SQ, BBD, PQPA, SC.
   Kids books are in two groups, Coloring then Stories, each A to Z.
   Kids books (mostly coloring books) are English only.
@@ -48,6 +49,7 @@ The books are the temple's list (WYBM2026 sheet), with prices and extra titles f
   - KIDS shows the kids books under Coloring and Stories.
   - Tap + / − on each book.
   - Search box: matches part of the name, or initials (KB = Krishna Book).
+  - Testing (Rajavel only, Android Chrome): the camera beside search scans a price sticker and adds one of that book.
   - Starts at zero. Save adds an entry to the event, stays on the page, shows "Saved", and clears the quantities.
     Unsaved quantities are kept on the phone, so they survive the app being closed.
 - **Current event:** event details (editable), its entries newest first (each editable), total.

@@ -29,6 +29,7 @@ create table books (
   language    text not null check (language ~ '^[A-Z]{3}$'),
   kind        text not null check (kind in ('common', 'rare', 'kids')),
   price       int not null check (price >= 0),                       -- whole rupees
+  code        text unique check (code ~ '^FG[0-9]+$'),             -- the temple's price-sticker barcode
   unique (name, language),
   check (kind <> 'kids' or language = 'ENG')
 );

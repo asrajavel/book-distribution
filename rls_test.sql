@@ -16,7 +16,7 @@ begin
   insert into people (user_id, email, name, phone, approved) values (ub, 't_b@x.test', 'B', '2222222222', true) returning id into b;
   insert into people (user_id, email, name, phone, approved) values (uc, 't_c@x.test', 'C', '3333333333', true) returning id into c;
   insert into people (user_id, email, name, phone, is_admin, approved) values (ud, 't_d@x.test', 'D', '4444444444', true, true) returning id into d;
-  insert into books (name, language, kind, price) values ('T Book 1', 'ENG', 'common', 100) returning id into bk1;
+  insert into books (name, language, kind, price, code) values ('T Book 1', 'ENG', 'common', 100, 'FG99998') returning id into bk1;
   insert into books (name, language, kind, price) values ('T Book 2', 'ENG', 'rare', 250) returning id into bk2;
 
   -- A starts an event with B and records an entry
@@ -38,6 +38,10 @@ begin
   get diagnostics n = row_count;
   if n <> 0 then raise exception 'host removed self'; end if;
   begin insert into people (email, name, phone) values ('t_x@x.test', 'X', '5555555555'); raise exception 'added a person directly';
+  exception when insufficient_privilege then null; end;
+  select code into t from books where id = bk1;
+  if t is distinct from 'FG99998' then raise exception 'book code read as %', t; end if;
+  begin update books set code = 'FG99999' where id = bk1; raise exception 'changed a book code';
   exception when insufficient_privilege then null; end;
 
   -- B: open event is hidden, can't record, can start own

@@ -18,7 +18,7 @@ async function q(p) { const { data, error } = await p; if (error) throw error; r
 async function load() {
   const [people, books, places, events, reqs] = await Promise.all([
     q(sb.from("people").select("id, name, photo, approved, guest").order("name")),
-    q(sb.from("books").select("id, name, short_name, language, kind, price").order("id")),
+    q(sb.from("books").select("id, name, short_name, language, kind, price, code").order("id")),
     q(sb.from("places").select("id, name, lat, lng")),
     q(sb.from("events").select("id, date, place_id, host_id, started_at, closed_at, gist, event_volunteers(person_id, hours), entries(id, at, entry_lines(book_id, qty, price))")
       .order("date", { ascending: false }).order("id", { ascending: false })),
@@ -674,13 +674,6 @@ const ACTS = {
 
 // Scan: the camera reads the barcode on the price sticker (e.g. FG00805) and adds one of that book. Android Chrome only (BarcodeDetector).
 // Camera on top with a framed window; a sheet below lists the books entered, newest scan first, with the usual − count +.
-// ponytail: one sample code; the rest of the sheet's FG codes come later (a code column on books).
-const CODES = {
-  FG00805: 55, // Hin - Krishna book (hb) dlx
-  FG00030: 129, // Eng - Laws of Nature
-  FG00057: 112, // Eng - Beyond Illusion and Doubt
-  FG00053: 158, // Eng - Topmost Yoga System
-};
 let stopScan = null, scanDraw = null;
 const beep = f => { // a short tone: high for a book, low for an unknown code
   const a = beep.ctx ||= new AudioContext(), o = a.createOscillator(), g = a.createGain();
@@ -719,7 +712,7 @@ async function scan() {
     const code = (await det.detect(video).catch(() => []))[0]?.rawValue?.trim();
     if (code && (code !== last || Date.now() - lastAt > 2000)) { // the same sticker held in view counts once every 2 s
       last = code; lastAt = Date.now();
-      const b = BOOK(CODES[code]);
+      const b = D.books.find(b => b.code === code); // codes are on the books (temple's price stickers)
       if (b) {
         pick.qty[b.id] = (pick.qty[b.id] || 0) + 1;
         order.splice(0, order.length, b.id, ...order.filter(i => i !== b.id));
