@@ -758,7 +758,7 @@ async function scan() {
   video.srcObject = stream; await video.play();
   const det = new (/** @type {any} */ (self).BarcodeDetector)();
   while (on) {
-    const code = (await det.detect(video).catch(() => []))[0]?.rawValue?.trim();
+    const code = (await det.detect(video).catch(() => [])).map(c => c.rawValue?.trim()).find(c => /^FG\d+$/.test(c)); // only the temple's sticker codes: QR codes, ISBNs and other barcodes are ignored
     if (!on) break;
     const now = Date.now(), held = code === last && (now - seen < 1500 || now - at < 4000); // still in view, or read again within 4 s (a shaky hand): one read
     if (code) seen = now;
