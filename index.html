@@ -167,6 +167,9 @@ h2 { margin: 8px 0 -4px; font-size: 14px; font-weight: 600; color: var(--muted);
 .cam .camstop { position: absolute; bottom: 10px; left: 50%; translate: -50% 0; padding: 4px 12px; border-radius: 999px; background: rgb(0 0 0 / .45); color: #fff; font-size: 13px; pointer-events: none; }
 .std .cam .camtorch[aria-pressed="true"] { color: #fde047; }
 .scanhint { text-align: center; margin: 16px 0; }
+.app.lock { height: 100dvh; min-height: 0; }
+.app.lock #view { min-height: 0; }
+.app.lock .scanlist { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .scanlist .row.new { animation: newrow 1s ease-out; }
 @keyframes newrow { from { background: var(--accent-soft); } }
 .btn.del { padding: 0 16px; background: var(--surface); color: var(--due); border: 1px solid var(--line); }

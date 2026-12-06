@@ -331,7 +331,7 @@ const VIEWS = {
     const ev = cur();
     if (!ev) return { title: "Start event", me: true, body: evForm(startForm()), bar: saveBar("Start event") };
     const pilot = TESTING() && "BarcodeDetector" in self; // the toggle beside the photo
-    if (PILOT()) return { title: "Book distribution", me: true, pilot, body: pilotBody(),
+    if (PILOT()) return { title: "Book distribution", me: true, pilot, lock: true, body: pilotBody(),
       bar: totalBar(tot(pickLines(S.add.qty)), "Next", "next", `<button class="btn line man" type="button" data-act="manual">+ Manual</button>`) };
     return { title: "Book distribution", me: true, pilot, bar: totalBar(tot(pickLines(S.add.qty))), body: picker(S.add) };
   },
@@ -477,6 +477,7 @@ function render() {
   const open = !!$("view").querySelector(".modal"); // a popup already showing doesn't animate again
   // Each tag row / segmented control keeps its sideways scroll, and its pill slides from the last choice to this one.
   const same = $("view").dataset.screen === S.screen;
+  const listAt = same ? $("view").querySelector(".scanlist")?.scrollTop : 0; // a + or − doesn't jump the scanned list
   const was = same ? [...$("view").querySelectorAll(".cind")].map(c => [c.offsetLeft, c.offsetWidth, c.parentElement.scrollLeft]) : [];
   $("view").innerHTML = head + v.body + (S.acct ? modal(esc(D.me.name), "acctno", "signout", "Sign out", "btn soft") : "")
     + (S.leave ? modal("Discard changes?", "keep", "discard", "Discard") : "") + (S.qr ? qrPage() : "");
@@ -493,7 +494,8 @@ function render() {
   });
   if (open) $("view").querySelector(".modal")?.classList.add("still");
   if ($("view").querySelector(".flash")) S.flash = null; // the saved entry has been seen once
-  $("view").style.flex = v.bare || v.fill ? "1" : "";
+  $("view").style.flex = v.bare || v.fill || v.lock ? "1" : "";
+  $("app").classList.toggle("lock", !!v.lock); // one screen high: only the list inside scrolls
   $("bottom").hidden = !!v.bare;
   const tabs = [["add", "Distribute"], ["event", "Event"], ["past", "History"], ["admin", "Admin"]].filter(([k]) => k !== "admin" || D.me?.is_admin);
   const ti = tabs.findIndex(([k]) => k === S.tab);
@@ -507,6 +509,7 @@ function render() {
   if (ind) lastTi = ti;
   const slot = $("cam-slot"); // the camera panel lives across renders, so a count going up doesn't restart the camera
   if (slot) { slot.replaceWith(camBox); if (!stopScan) camDraw(); }
+  const list = $("view").querySelector(".scanlist"); if (list && listAt) list.scrollTop = listAt;
   mountMap();
   syncBack();
   // Unsaved Distribute counts survive the phone closing the app (e.g. while taking a UPI payment).
@@ -715,9 +718,9 @@ const ACTS = {
   rejyes: async () => { await q(sb.rpc("reject", { p_person: S.rej })); S.rej = null; await load(); render(); toast("Rejected"); },
 };
 
-// Pilot Distribute: a camera panel (Tap to scan), the books scanned for this buyer (newest first), then + Manual and Next.
+// Pilot Distribute: a camera panel (Tap to scan), the books for this buyer in the order added, then + Manual and Next.
 // The camera reads the barcode on the price sticker (e.g. FG00805) and adds one of that book. Android Chrome only (BarcodeDetector).
-let stopScan = null, scanOrder = []; // book ids, newest scan first; a row stays even at 0 so a − doesn't make it vanish
+let stopScan = null, scanOrder = []; // book ids in the order added (scanned or + Manual); a row stays even at 0 so a − doesn't make it vanish
 const camBox = document.createElement("div");
 camBox.className = "cam";
 const camDraw = () => { camBox.className = "cam"; delete camBox.dataset.act; camBox.innerHTML = `<button class="camgo" type="button" data-act="scan">${ICON.cam}<span>Tap to scan</span></button>`; };
@@ -763,10 +766,11 @@ async function scan() {
     if (code && !held) {
       last = code; at = idle = now;
       const b = D.books.find(b => b.code === code), again = b && S.add.qty[b.id]; // codes are on the books (temple's price stickers)
-      if (b) { // newest at the top; a repeat moves up too, so its + is at hand
-        if (!again) S.add.qty[b.id] = 1;
-        scanOrder = [b.id, ...scanOrder.filter(i => i !== b.id)];
-        render(); $("view").querySelector(".scanlist .row")?.classList.add("new");
+      if (b) { // a new book goes to the bottom; a repeat stays where it is; the list scrolls to it and flashes it
+        if (!again) { S.add.qty[b.id] = 1; scanOrder = [...scanOrder.filter(i => i !== b.id), b.id]; }
+        render();
+        const row = $("view").querySelector(`.scanlist [data-id="${b.id}"]`)?.closest(".row");
+        row?.scrollIntoView({ block: "nearest" }); row?.classList.add("new");
       }
       if (again) { // each book scans once per entry; more copies are the + on its row
         hit.innerHTML = `<b>${SHORT(b)} already added</b><span>Use + for more copies</span>`;
@@ -805,6 +809,7 @@ document.addEventListener("click", e => {
     const k = b.dataset.id;
     pick.qty[k] = Math.max(0, (pick.qty[k] || 0) + Number(b.dataset.d));
     if (!pick.qty[k]) delete pick.qty[k];
+    else if (pick === S.add && !scanOrder.includes(+k)) scanOrder.push(+k); // + Manual adds go to the bottom of the pilot's list too
     render();
     document.querySelector(`[data-id="${k}"][data-d="1"]`)?.previousElementSibling?.classList.add("bump");
   } else if (a) run(ACTS[a.dataset.act], a.dataset.arg, a);
