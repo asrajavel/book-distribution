@@ -38,7 +38,7 @@ update it whenever a requirement is decided or changed.
 - preview_start "app" never moves off port 8000 and stops any stray server holding it. If another chat's preview holds 8000,
   preview_start refuses: ask the user to stop that preview, don't kill it.
 - Covers come from prabhupadabookstore.com (product images), saved as `covers/<book-name-slug>.webp` with white borders trimmed.
-  Kids book covers come from mayapur.store (Kids Corner) instead.
+  Kids book covers come from mayapur.store (Kids Corner) or vcgifts.in (Colouring & Creativity) instead.
 - On the map screen, `window.map` is the #map div, not Leaflet's map (that one is module-scoped); to move the map from JS,
   focus #map and send keydown `+`/`-`/arrow keys.
 - If you spent real effort discovering something that the next agent would also need
