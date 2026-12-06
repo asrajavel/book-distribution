@@ -75,6 +75,7 @@ const ICON = {
   back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
   plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
   x: '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg>',
+  cam: '<svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/></svg>',
   next: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
   add: '<svg viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.500 3.500 5v13.500C7 18 10 18.500 12 20c2-1.500 5-2 8.500-1.500V5C17 4.500 14 5 12 6.500zM12 6.500V20"/></svg>',
   event: '<svg viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>',
@@ -142,7 +143,8 @@ function picker(p) {
     const n = tagCount(p, t);
     return `<button class="chip" type="button" data-lang="${t}" aria-pressed="${t === p.lang}">${t}${n ? `<b>${n}</b>` : ""}</button>`;
   }).join("");
-  return `<div class="pickhead"><label class="field" aria-label="Search books">${ICON.search}<input id="pick-q" type="search" placeholder="Search books" data-bind="q" value="${esc(p.q)}"></label>
+  const search = `<label class="field" aria-label="Search books">${ICON.search}<input id="pick-q" type="search" placeholder="Search books" data-bind="q" value="${esc(p.q)}"></label>`;
+  return `<div class="pickhead">${"BarcodeDetector" in self ? `<div class="srow">${search}<button class="round" type="button" data-act="scan" aria-label="Scan book">${ICON.cam}</button></div>` : search}
     <div class="chips" role="group" aria-label="Books"><i class="cind" aria-hidden="true"></i>${chips}</div></div><div id="pick-list">${pickRows(p)}</div>`;
 }
 // One cover per title, shared by every language: covers/<book name as a slug>.webp.
@@ -655,8 +657,35 @@ const ACTS = {
   approve: async id => { await q(sb.rpc("approve", { p_person: +id })); await load(); render(); toast("Approved"); },
   reject: id => { S.rej = +id; render(); },
   rejno: () => { S.rej = null; render(); },
+  scan,
   rejyes: async () => { await q(sb.rpc("reject", { p_person: S.rej })); S.rej = null; await load(); render(); toast("Rejected"); },
 };
+
+// Scan: the camera reads the barcode on the price sticker (e.g. FG00805) and adds one of that book. Android Chrome only (BarcodeDetector).
+// ponytail: one sample code; the rest of the sheet's FG codes come later (a code column on books).
+const CODES = { FG00805: 55 }; // Hin - Krishna book (hb) dlx
+async function scan() {
+  const box = document.createElement("div");
+  box.className = "modal scan";
+  box.innerHTML = `<video playsinline muted></video><button class="btn soft" type="button">Done</button>`;
+  document.body.append(box); // outside #view, so a render (the count going up) doesn't drop the camera
+  const video = box.querySelector("video"), stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } })
+    .catch(e => { box.remove(); throw e; });
+  let on = true, last = "", lastAt = 0;
+  box.querySelector("button").onclick = () => { on = false; stream.getTracks().forEach(t => t.stop()); box.remove(); };
+  video.srcObject = stream; await video.play();
+  const det = new (/** @type {any} */ (self).BarcodeDetector)();
+  while (on) {
+    const code = (await det.detect(video).catch(() => []))[0]?.rawValue?.trim();
+    if (code && (code !== last || Date.now() - lastAt > 2000)) { // the same sticker held in view counts once every 2 s
+      last = code; lastAt = Date.now();
+      const b = BOOK(CODES[code]);
+      if (b) { pick.qty[b.id] = (pick.qty[b.id] || 0) + 1; render(); navigator.vibrate?.(60); toast(`+1 ${SHORT(b)} ${b.language}`); }
+      else toast(`Unknown code ${code}`);
+    }
+    await new Promise(r => setTimeout(r, 150));
+  }
+}
 
 // Admin Events shows what it has, then redraws with fresh data, so live events aren't stale.
 function fresh() {
