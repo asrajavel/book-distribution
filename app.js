@@ -12,7 +12,7 @@ const CITY = [12.97, 77.59]; // map start when location is denied and no place i
 /** @type {{ me: any, people: Map<number, string>, books: any[], places: any[], events: any[] }} */
 const D = { me: null, people: new Map(), photos: new Map(), active: new Set(), guests: new Set(), reqs: [], all: [], books: [], places: [], events: [] };
 let ME = 0; // signed-in person's id
-const TESTING = () => ME === 8 || ME === 79; // features still being tried show only to Rajavel (8) and Vishwanatha Dasa (79)
+const TESTING = () => ME === 8 || ME === 79 || ME === 38; // features still being tried show only to Rajavel (8), Vishwanatha Dasa (79) and SatSank (38)
 const PILOT = () => TESTING() && "BarcodeDetector" in self && S.pilot; // the scan-first Distribute, switched on beside the photo
 /** @param {any} p */
 async function q(p) { const { data, error } = await p; if (error) throw error; return data; }
@@ -195,16 +195,16 @@ const totalBar = (t, label = "Save", act = "save", pre = "") =>
   `<div class="bar"><div class="total num"><strong>${booksN(t.n)}</strong><span class="muted">${rupees(t.amt)}</span></div>
     ${pre}${label ? `<button class="btn" type="button" data-act="${act}">${label}</button>` : ""}</div>`;
 const saveBar = (label = "Save", pre = "") => `<div class="bar">${pre}<button class="btn wide" type="button" data-act="save">${label}</button></div>`;
-// Pilot: Next opens the event's UPI QR with the amount filled in, full screen, for the buyer to scan; Save is below it.
+// Pilot: Save saves the sale, then a UPI event shows its QR with the amount filled in, full screen, for the buyer to scan; Close returns.
 const qrLib = () => /** @type {any} */ (self).qrcode ? Promise.resolve() : new Promise((ok, no) => document.head.append(Object.assign(document.createElement("script"),
   { src: "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js", integrity: "sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k", crossOrigin: "", onload: ok, onerror: () => no(new Error("QR needs the internet once")) })));
 function qrPage() {
-  const amt = tot(pickLines(S.add.qty)).amt, upi = cur().upi;
+  const { amt, upi } = S.qr;
   const url = `upi://pay?pa=${upi}&pn=${encodeURIComponent(D.me.name)}${amt ? `&am=${amt}.00` : ""}&cu=INR&tn=Books`;
   const q = /** @type {any} */ (self).qrcode(0, "M"); q.addData(url); q.make();
-  return `<div class="qrpage"><div class="qrcard"><div class="qrwho"><div class="avatar">${face(D.me.name, D.me.photo)}</div>${esc(D.me.name)}</div>
-    ${q.createSvgTag({ scalable: true, margin: 0 })}<div class="num qramt">${rupees(amt)}</div><div class="muted">${esc(upi)}</div></div>
-    <div class="two"><button class="btn soft" type="button" data-act="qrno">Back</button><button class="btn" type="button" data-act="qrsave">Save</button></div></div>`;
+  return `<div class="qrpage"><div class="qrcard"><div class="num qramt">${rupees(amt)}</div>${q.createSvgTag({ scalable: true, margin: 0 })}
+    <div class="qrwho"><div class="avatar">${face(D.me.name, D.me.photo)}</div>${esc(D.me.name)}</div><div class="muted" style="margin-top:-12px">${esc(upi)}</div></div>
+    <button class="btn soft" type="button" data-act="qrno">Close</button></div>`;
 }
 const delBtn = k => `<button class="btn del" type="button" data-act="del" data-arg="${k}">Delete ${k}</button>`;
 const modal = (q, no, yes, yesLabel, cls = "btn danger", sub = "") => `<div class="modal"><div class="card" role="alertdialog" aria-label="${q}"><h3>${q}</h3>${sub ? `<p class="muted" style="margin:-4px 0 0;text-align:center">${sub}</p>` : ""}
@@ -332,7 +332,7 @@ const VIEWS = {
     if (!ev) return { title: "Start event", me: true, body: evForm(startForm()), bar: saveBar("Start event") };
     const pilot = TESTING() && "BarcodeDetector" in self; // the toggle beside the photo
     if (PILOT()) return { title: "Book distribution", me: true, pilot, lock: true, body: pilotBody(),
-      bar: totalBar(tot(pickLines(S.add.qty)), "Next", "next", `<button class="btn line man" type="button" data-act="manual">+ Manual</button>`) };
+      bar: totalBar(tot(pickLines(S.add.qty)), "Save", "next", `<button class="btn line man" type="button" data-act="manual">+ Manual</button>`) };
     return { title: "Book distribution", me: true, pilot, bar: totalBar(tot(pickLines(S.add.qty))), body: picker(S.add) };
   },
   manual: () => ({ title: "Add books", back: "add", body: picker(S.add), bar: totalBar(tot(pickLines(S.add.qty)), "Done", "back") }),
@@ -706,19 +706,19 @@ const ACTS = {
     stopScan?.(); render();
   },
   manual: () => go("manual"),
-  // Pilot: Next saves a cash sale at once; a UPI sale shows the QR first.
+  // Pilot: Save saves the sale first (so it is never forgotten), then a UPI event shows the QR.
   next: async () => {
     if (!tot(pickLines(S.add.qty)).n) return toast("Scan a book first");
-    stopScan?.(); // the camera is off after Next; Tap to scan for the next buyer
+    stopScan?.(); // the camera is off after Save; Tap to scan for the next buyer
     if (!cur().upi) return save();
-    await qrLib(); S.qr = true; render();
+    const amt = tot(pickLines(S.add.qty)).amt, upi = cur().upi; // save() clears the list
+    await save(); $("toast").hidden = true; await qrLib(); S.qr = { amt, upi }; render(); // the sale first; the QR says it is saved, so no toast over it
   },
   qrno: () => { S.qr = false; render(); },
-  qrsave: async () => { await save(); S.qr = false; render(); },
   rejyes: async () => { await q(sb.rpc("reject", { p_person: S.rej })); S.rej = null; await load(); render(); toast("Rejected"); },
 };
 
-// Pilot Distribute: a camera panel (Tap to scan), the books for this buyer in the order added, then + Manual and Next.
+// Pilot Distribute: a camera panel (Tap to scan), the books for this buyer in the order added, then + Manual and Save.
 // The camera reads the barcode on the price sticker (e.g. FG00805) and adds one of that book. Android Chrome only (BarcodeDetector).
 let stopScan = null, scanOrder = []; // book ids in the order added (scanned or + Manual); a book taken down to 0 leaves the list
 const camBox = document.createElement("div");
