@@ -42,6 +42,11 @@ update it whenever a requirement is decided or changed.
   Kids book covers come from mayapur.store (Kids Corner) or vcgifts.in (Colouring & Creativity) instead.
 - On the map screen, `window.map` is the #map div, not Leaflet's map (that one is module-scoped); to move the map from JS,
   focus #map and send keydown `+`/`-`/arrow keys.
+- Testing the scanner locally (it is Android Chrome only): after the page loads, replace `self.BarcodeDetector` with a class whose
+  `detect()` returns `[{rawValue: window.__code}]` while `window.__code` is set (an FG code from `books.code`), and
+  `navigator.mediaDevices.getUserMedia` with a canvas `captureStream(10)`; then switch tabs (Event, then Distribute) so the scan screen renders.
+  Set `__code` for ~700 ms per scan. Keep the browser pane visible: a hidden pane stops the camera. Saves go to the live database:
+  test on an event the user started for testing.
 - If you spent real effort discovering something that the next agent would also need
   and couldn't get quickly from the files (a gotcha, a non-obvious command, a hidden
   constraint), suggest one line for CLAUDE.md at the end of your reply. Don't suggest
