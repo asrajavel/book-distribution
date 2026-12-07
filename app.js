@@ -853,7 +853,7 @@ async function boot() {
 // Pull down at the top of a screen: fresh data on the same screen, or a reload when a new release is out (sw.js changed).
 const ptr = document.createElement("div");
 ptr.className = "ptr"; ptr.setAttribute("aria-hidden", "true");
-ptr.innerHTML = `<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+ptr.innerHTML = `<svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 1-8 8M1 15l3-3 3 3" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 document.body.append(ptr);
 const PULL = 70; // px the circle travels before letting go refreshes
 let p0 = null, pulled = 0;
