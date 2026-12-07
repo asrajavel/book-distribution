@@ -733,7 +733,7 @@ function pilotBody() {
 }
 const beep = f => { // a short tone: high for a book, low for an unknown code or a repeat
   const a = beep.ctx ||= new AudioContext(), o = a.createOscillator(), g = a.createGain();
-  o.frequency.value = f; g.gain.value = .15; o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + .09);
+  o.frequency.value = f; g.gain.value = .8; o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + .09);
 };
 document.addEventListener("visibilitychange", () => { if (document.hidden) stopScan?.(); }); // screen locked or app left: camera off
 async function scan() {
@@ -774,11 +774,11 @@ async function scan() {
       }
       if (again) { // each book scans once per entry; more copies are the + on its row
         hit.innerHTML = `<b>${SHORT(b)} already added</b><span>Use + for more copies</span>`;
-        navigator.vibrate?.([60, 60, 60]); beep(300);
+        navigator.vibrate?.([150, 80, 150]); beep(300);
       } else if (b) {
         hit.innerHTML = `<img class="cover" src="${coverOf(b)}" alt="" onerror="this.remove()"><b>+1 ${SHORT(b)}</b><span class="lang">${b.language}</span>`;
-        navigator.vibrate?.(60); beep(1200);
-      } else { hit.innerHTML = `<b>Unknown code</b><span>${esc(code)}</span>`; navigator.vibrate?.([60, 60, 60]); beep(300); }
+        navigator.vibrate?.(150); beep(1200);
+      } else { hit.innerHTML = `<b>Unknown code</b><span>${esc(code)}</span>`; navigator.vibrate?.([150, 80, 150]); beep(300); }
       camBox.classList.toggle("ok", !!b && !again); camBox.classList.toggle("dup", !!again); camBox.classList.toggle("bad", !b); hit.hidden = false;
       hit.getAnimations().forEach(a => a.cancel()); hit.animate([{ scale: .85, opacity: 0 }, { scale: 1, opacity: 1 }], { duration: 160, easing: "ease-out" });
       clearTimeout(hideAt); hideAt = setTimeout(() => { hit.hidden = true; camBox.classList.remove("ok", "dup", "bad"); }, again ? 2500 : 1200);
