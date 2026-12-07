@@ -451,7 +451,8 @@ function mountMap() {
     const r = 8 + 22 * Math.sqrt(n / max);
     dots.push([L.circleMarker([p.lat, p.lng], { radius: r, color: accent, weight: 1.5, fillOpacity: .28 })
       .bindTooltip(`${n}`, { permanent: true, direction: "center", className: "n" })
-      .bindPopup(`${esc(p.name)}: ${booksN(n)}`).addTo(map), r]);
+      .bindPopup(`<div class="usep"><b>${esc(p.name)}</b></div>`, { closeButton: false, maxWidth: 260, autoPanPadding: [12, 60] })
+      .on("popupopen", e => e.popup.setLatLng([p.lat, p.lng])).addTo(map), r]); // Leaflet opens a circle's popup where it was tapped: point it at the centre
     pts.push([p.lat, p.lng]);
   });
   map.on("zoomend", () => { // zoomed out past the city: hide numbers (nearby places overlap) and shrink circles to dots
