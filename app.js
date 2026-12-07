@@ -760,25 +760,25 @@ async function scan() {
   while (on) {
     const code = (await det.detect(video).catch(() => [])).map(c => c.rawValue?.trim()).find(c => /^FG\d+$/.test(c)); // only the temple's sticker codes: QR codes, ISBNs and other barcodes are ignored
     if (!on) break;
-    const now = Date.now(), held = code === last && (now - seen < 1500 || now - at < 4000); // still in view, or read again within 4 s (a shaky hand): one read
+    const now = Date.now(), held = code === last && (now - seen < 1500 || now - at < 1500); // still in view, or read again within 1.5 s (a shaky hand): one read
     if (code) seen = now;
     if (now - idle > 60000) { stopScan(); break; } // a minute with nothing new: camera off
     if (code && !held) {
       last = code; at = idle = now;
       const b = D.books.find(b => b.code === code), again = b && S.add.qty[b.id]; // codes are on the books (temple's price stickers)
-      if (b) { // a new book goes to the bottom; a repeat stays where it is; the list scrolls to it and flashes it
-        if (!again) { S.add.qty[b.id] = 1; scanOrder = [...scanOrder.filter(i => i !== b.id), b.id]; }
+      if (b && !again) { // a new book goes to the bottom; the list scrolls to it and flashes it (a repeat leaves the list alone)
+        S.add.qty[b.id] = 1; scanOrder = [...scanOrder.filter(i => i !== b.id), b.id];
         render();
         const row = $("view").querySelector(`.scanlist [data-id="${b.id}"]`)?.closest(".row");
         row?.scrollIntoView({ block: "nearest" }); row?.classList.add("new");
       }
       if (again) { // each book scans once per entry; more copies are the + on its row
         hit.innerHTML = `<b>${SHORT(b)} already added</b><span>Use + for more copies</span>`;
-        navigator.vibrate?.([150, 80, 150]); beep(300);
+        beep(300);
       } else if (b) {
         hit.innerHTML = `<img class="cover" src="${coverOf(b)}" alt="" onerror="this.remove()"><b>+1 ${SHORT(b)}</b><span class="lang">${b.language}</span>`;
-        navigator.vibrate?.(150); beep(1200);
-      } else { hit.innerHTML = `<b>Unknown code</b><span>${esc(code)}</span>`; navigator.vibrate?.([150, 80, 150]); beep(300); }
+        beep(1200);
+      } else { hit.innerHTML = `<b>Unknown code</b><span>${esc(code)}</span>`; beep(300); }
       camBox.classList.toggle("ok", !!b && !again); camBox.classList.toggle("dup", !!again); camBox.classList.toggle("bad", !b); hit.hidden = false;
       hit.getAnimations().forEach(a => a.cancel()); hit.animate([{ scale: .85, opacity: 0 }, { scale: 1, opacity: 1 }], { duration: 160, easing: "ease-out" });
       clearTimeout(hideAt); hideAt = setTimeout(() => { hit.hidden = true; camBox.classList.remove("ok", "dup", "bad"); }, again ? 2500 : 1200);
