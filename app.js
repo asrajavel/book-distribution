@@ -853,11 +853,19 @@ async function boot() {
 // Pull down at the top of a screen: fresh data on the same screen, or a reload when a new release is out (sw.js changed).
 const ptr = document.createElement("div");
 ptr.className = "ptr"; ptr.setAttribute("aria-hidden", "true");
-ptr.innerHTML = `<svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 1-8 8M1 15l3-3 3 3" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+// Looks like Android's (Chrome's): the arc grows with the pull, arrowhead at its end; refreshing, it spins and breathes.
+ptr.innerHTML = `<svg viewBox="0 0 24 24"><g transform="rotate(-90 12 12)"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2.5"/><path class="head" d="M16.5 11.6h7L20 15.2z" fill="currentColor"/></g></svg>`;
 document.body.append(ptr);
 const PULL = 70; // px the circle travels before letting go refreshes
 let p0 = null, pulled = 0;
-const ptrAt = (y, cls = "") => { ptr.className = "ptr " + cls; ptr.style.transform = y ? `translateY(${y}px) rotate(${y * 4}deg)` : ""; ptr.style.opacity = y ? String(Math.min(1, y / PULL)) : ""; };
+function ptrAt(y, cls = "") {
+  const f = Math.min(1, y / PULL), deg = 30 + f * 240; // arc length in degrees
+  ptr.className = "ptr " + cls;
+  ptr.style.transform = y ? `translateY(${y}px)` : ""; ptr.style.opacity = y ? String(f) : "";
+  ptr.querySelector("svg").style.rotate = `${f * 200 + Math.max(0, y - PULL) * 3}deg`;
+  ptr.querySelector("circle").style.strokeDasharray = `${50.27 * deg / 360} 60`;
+  ptr.querySelector(".head").setAttribute("transform", `rotate(${deg} 12 12)`);
+}
 document.addEventListener("touchstart", e => {
   const t = /** @type {Element} */ (e.target);
   p0 = !busy && scrollY <= 0 && e.touches.length === 1 && !$("bottom").hidden && !$("app").classList.contains("lock")
