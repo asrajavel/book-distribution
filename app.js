@@ -746,7 +746,7 @@ async function scan() {
   let on = true, stream = null, last = "", seen = 0, at = 0, idle = Date.now(), hideAt;
   stopScan = () => { on = false; stopScan = null; clearTimeout(hideAt); stream?.getTracks().forEach(t => t.stop()); camDraw(); syncBack(); };
   syncBack();
-  try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 } } }); } // HD: a small sticker barcode gets enough pixels to read from farther
+  try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } }); }
   catch (e) { stopScan?.(); throw e; }
   if (!on) return stream.getTracks().forEach(t => t.stop()); // stopped while the camera was starting
   const track = stream.getVideoTracks()[0], torch = /** @type {HTMLButtonElement} */ (camBox.querySelector(".camtorch"));
