@@ -29,6 +29,15 @@
 *, *::before, *::after { box-sizing: border-box; }
 html, body { height: 100%; }
 html { overflow-y: scroll; } /* always reserve the scrollbar so short and long screens are the same width */
+html { overscroll-behavior-y: contain; } /* no browser pull-to-refresh (a full reload): the app has its own, in app.js */
+.ptr { position: fixed; top: -44px; left: 50%; z-index: 20; width: 40px; height: 40px; margin-left: -20px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--surface); color: var(--muted); box-shadow: 0 2px 8px rgb(0 0 0 / .3);
+  pointer-events: none; opacity: 0; transition: transform .2s, opacity .2s; }
+.ptr.drag { transition: none; }
+.ptr.ready, .ptr.spin { color: var(--accent); }
+.ptr svg { width: 22px; height: 22px; }
+.ptr.spin svg { animation: ptrspin .7s linear infinite; }
+@keyframes ptrspin { to { rotate: 360deg; } }
 body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--text); font-size: 16px; }
 /* App-like: long-press doesn't select labels (and open Chrome's word search); typing fields still do. */
 body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }

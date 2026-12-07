@@ -514,6 +514,7 @@ function render() {
   syncBack();
   // Unsaved Distribute counts survive the phone closing the app (e.g. while taking a UPI payment).
   try { if (D.me) localStorage.setItem("add", JSON.stringify({ me: ME, ev: cur()?.id, qty: S.add.qty })); } catch {}
+  try { if (D.me) sessionStorage.setItem("at", JSON.stringify({ me: ME, tab: S.tab, screen: S.screen, adminTab: S.adminTab, period: S.period, pv: S.pv, pvBack: S.pvBack })); } catch {}
 }
 // Phone back (Android swipe or button, iPhone edge swipe): closes a popup, else does what the screen's back button does.
 // One history entry stands for "somewhere to go back to"; on a main tab there is none, so back leaves the app.
@@ -839,7 +840,51 @@ async function boot() {
   D.me = me; ME = me.id;
   await load();
   try { const k = JSON.parse(localStorage.getItem("add") || "{}"); if (k.me === ME && k.ev && k.ev === cur()?.id) S.add.qty = k.qty; } catch {}
+  // A reload comes back to the same tab (and open past event); a screen holding a half-done form opens at its tab.
+  let at = {}; try { at = JSON.parse(sessionStorage.getItem("at") || "{}"); } catch {}
+  if (at.me === ME && ["add", "past", "event", "admin"].includes(at.tab) && (at.tab !== "event" || cur()) && (at.tab !== "admin" || me.is_admin)) {
+    Object.assign(S, { tab: at.tab, adminTab: at.adminTab, period: at.period, pv: at.pv, pvBack: at.pvBack });
+    return go(at.screen === "pastev" && evOf(at.pv) ? "pastev" : at.tab);
+  }
   S.tab = "add"; go("add");
 }
+
+// ---------- pull to refresh ----------
+// Pull down at the top of a screen: fresh data on the same screen, or a reload when a new release is out (sw.js changed).
+const ptr = document.createElement("div");
+ptr.className = "ptr"; ptr.setAttribute("aria-hidden", "true");
+ptr.innerHTML = `<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+document.body.append(ptr);
+const PULL = 70; // px the circle travels before letting go refreshes
+let p0 = null, pulled = 0;
+const ptrAt = (y, cls = "") => { ptr.className = "ptr " + cls; ptr.style.transform = y ? `translateY(${y}px) rotate(${y * 4}deg)` : ""; ptr.style.opacity = y ? String(Math.min(1, y / PULL)) : ""; };
+document.addEventListener("touchstart", e => {
+  const t = /** @type {Element} */ (e.target);
+  p0 = !busy && scrollY <= 0 && e.touches.length === 1 && !$("bottom").hidden && !$("app").classList.contains("lock")
+    && !$("view").querySelector(".modal, .qrpage") && !t.closest(".map, .cam, input")
+    ? [e.touches[0].clientX, e.touches[0].clientY] : null;
+  pulled = 0;
+}, { passive: true });
+document.addEventListener("touchmove", e => {
+  if (!p0) return;
+  const dx = e.touches[0].clientX - p0[0], dy = e.touches[0].clientY - p0[1];
+  if (!pulled && Math.abs(dx) > Math.abs(dy)) { p0 = null; return; } // a sideways swipe (tag rows) isn't a pull
+  pulled = Math.max(0, Math.min(dy * .5, PULL + 30));
+  ptrAt(pulled, "drag" + (pulled >= PULL ? " ready" : ""));
+}, { passive: true });
+document.addEventListener("touchend", () => {
+  if (!p0) return;
+  p0 = null;
+  if (pulled < PULL) return ptrAt(0);
+  ptrAt(PULL - 10, "spin");
+  run(async () => {
+    try {
+      const reg = await navigator.serviceWorker?.getRegistration(), was = reg?.active;
+      await reg?.update().catch(() => {});
+      if (reg && (reg.installing || reg.waiting || reg.active !== was)) return location.reload();
+      await load(); render();
+    } finally { ptrAt(0); }
+  });
+});
 run(boot);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");

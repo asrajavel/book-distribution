@@ -64,6 +64,8 @@ The books are the temple's list (WYBM2026 sheet), with prices and extra titles f
 - **Add entry** (host): the round orange + by Entries. Past event: the book picker, saved to that event.
   Current event: opens Distribute.
 - **Phone back** (swipe or button) closes a popup, else does what the screen's back button does; on Event, History or Admin it goes to Distribute, and on Distribute it leaves the app.
+- **Pull down** at the top of a screen refreshes its data in place (the app's own spinner, not the browser's reload); when a new release is out it reloads into it.
+  A reload comes back to the same tab (and open past event); a screen with a form in progress opens at its tab. Not on the scan screen, map or popups.
   Leaving Edit entry or Edit event with changes asks "Discard changes?".
 - Slow saves show "Saving…"; no network shows "No internet. Try again."
 - Motion (off with the phone's reduce-motion setting): deeper screens slide in from the right and back slides them out,
