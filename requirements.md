@@ -49,9 +49,9 @@ The books are the temple's list (WYBM2026 sheet), with prices and extra titles f
   - KIDS shows the kids books A to Z.
   - Tap + / − on each book.
   - Search box: matches part of the name, or initials (KB = Krishna Book).
-  - Testing (Rajavel, Vishwanatha Dasa and SatSank, Android Chrome): the scanner reads a price sticker and adds one of that book. Each book scans once per entry; a second scan says "already added" (more copies are the +).
-  - Testing (Rajavel, Vishwanatha Dasa and SatSank): Start and Edit event have Payment, Cash or UPI (default), with the host's UPI ID (the last one used), saved on the event.
-  - Testing (Rajavel, Vishwanatha Dasa and SatSank, Android Chrome): a camera toggle beside the photo switches Distribute between scan-first (the default) and the book list: Distribute becomes a camera panel (Tap to scan; off again after Save, a minute idle, a tab switch or the screen locking) over the books scanned for this buyer; "+ Manual" opens the book list (Done returns); Save saves the sale; for a UPI event it then shows the UPI QR with the total, with Close below it.
+  - Testing (Rajavel, Vishwanatha Dasa, SatSank and Tamoha Krishna Das, phones): the scanner reads a price sticker and adds one of that book. Each book scans once per entry; a second scan says "already added" (more copies are the +).
+  - Testing (Rajavel, Vishwanatha Dasa, SatSank and Tamoha Krishna Das): Start and Edit event have Payment, Cash or UPI (default), with the host's UPI ID (the last one used), saved on the event.
+  - Testing (Rajavel, Vishwanatha Dasa, SatSank and Tamoha Krishna Das, phones): a camera toggle beside the photo switches Distribute between scan-first (the default) and the book list: Distribute becomes a camera panel (Tap to scan; off again after Save, a minute idle, a tab switch or the screen locking) over the books scanned for this buyer; "+ Manual" opens the book list (Done returns); Save saves the sale; for a UPI event it then shows the UPI QR with the total, with Close below it.
   - Starts at zero. Save adds an entry to the event, stays on the page, shows "Saved", and clears the quantities.
     Unsaved quantities are kept on the phone, so they survive the app being closed.
 - **Current event:** event details (editable), its entries newest first (each editable), total.

@@ -12,8 +12,9 @@ const CITY = [12.97, 77.59]; // map start when location is denied and no place i
 /** @type {{ me: any, people: Map<number, string>, books: any[], places: any[], events: any[] }} */
 const D = { me: null, people: new Map(), photos: new Map(), active: new Set(), guests: new Set(), reqs: [], all: [], books: [], places: [], events: [] };
 let ME = 0; // signed-in person's id
-const TESTING = () => ME === 8 || ME === 79 || ME === 38; // features still being tried show only to Rajavel (8), Vishwanatha Dasa (79) and SatSank (38)
-const PILOT = () => TESTING() && "BarcodeDetector" in self && S.pilot; // the scan-first Distribute, switched on beside the photo
+const TESTING = () => [8, 79, 38, 76].includes(ME); // features still being tried show only to Rajavel (8), Vishwanatha Dasa (79), SatSank (38) and Tamoha Krishna Das (76)
+const CAN_SCAN = () => TESTING() && !!navigator.mediaDevices?.getUserMedia && matchMedia("(pointer: coarse)").matches; // a phone with a camera
+const PILOT = () => CAN_SCAN() && S.pilot; // the scan-first Distribute, switched on beside the photo
 /** @param {any} p */
 async function q(p) { const { data, error } = await p; if (error) throw error; return data; }
 async function load() {
@@ -330,7 +331,7 @@ const VIEWS = {
   add: () => {
     const ev = cur();
     if (!ev) return { title: "Start event", me: true, body: evForm(startForm()), bar: saveBar("Start event") };
-    const pilot = TESTING() && "BarcodeDetector" in self; // the toggle beside the photo
+    const pilot = CAN_SCAN(); // the toggle beside the photo
     if (PILOT()) return { title: "Book distribution", me: true, pilot, lock: true, body: pilotBody(),
       bar: totalBar(tot(pickLines(S.add.qty)), "Save", "next", `<button class="btn line man" type="button" data-act="manual">+ Manual</button>`) };
     return { title: "Book distribution", me: true, pilot, bar: totalBar(tot(pickLines(S.add.qty))), body: picker(S.add) };
@@ -721,7 +722,8 @@ const ACTS = {
 };
 
 // Pilot Distribute: a camera panel (Tap to scan), the books for this buyer in the order added, then + Manual and Save.
-// The camera reads the barcode on the price sticker (e.g. FG00805) and adds one of that book. Android Chrome only (BarcodeDetector).
+// The camera reads the barcode on the price sticker (e.g. FG00805, Code 128) and adds one of that book. Android Chrome has a barcode reader
+// (BarcodeDetector); other phones (iPhone) load the same reader from lib/ (barcode-detector 3.2.5 and zxing-wasm 3.1.8, MIT) on their first scan.
 let stopScan = null, scanOrder = []; // book ids in the order added (scanned or + Manual); a book taken down to 0 leaves the list
 const camBox = document.createElement("div");
 camBox.className = "cam";
@@ -737,9 +739,19 @@ const beep = f => { // a short tone: high for a book, low for an unknown code or
   const a = beep.ctx ||= new AudioContext(), o = a.createOscillator(), g = a.createGain();
   o.frequency.value = f; g.gain.value = .8; o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + .09);
 };
+const reader = () => reader.p ||= (async () => {
+  const A = /** @type {any} */ (self);
+  if (A.BarcodeDetector) return new A.BarcodeDetector({ formats: ["code_128"] }); // only the sticker's barcode type: faster
+  await new Promise((ok, no) => document.head.append(Object.assign(document.createElement("script"),
+    { src: "lib/barcode-detector.js", onload: ok, onerror: () => no(new Error("Scanner needs the internet once")) })));
+  await A.BarcodeDetectionAPI.prepareZXingModule({ overrides: { locateFile: (f, pre) => f.endsWith(".wasm") ? "lib/" + f : pre + f }, fireImmediately: true });
+  return new A.BarcodeDetectionAPI.BarcodeDetector({ formats: ["code_128"] });
+})().catch(e => { reader.p = null; throw e; });
 document.addEventListener("visibilitychange", () => { if (document.hidden) stopScan?.(); }); // screen locked or app left: camera off
 async function scan() {
   if (stopScan) return;
+  (beep.ctx ||= new AudioContext()).resume(); // started by the tap: an iPhone plays sound only after one
+  const det = reader(); det.catch(() => {}); // loads while the camera starts (an error shows when it is awaited)
   camBox.className = "cam on"; camBox.dataset.act = "scandone"; // a tap anywhere on the camera stops it
   camBox.innerHTML = `<video playsinline muted></video><div class="win"><i></i><i></i><i></i><i></i><div class="hit" hidden></div></div>
     <span class="camstop">Tap to stop</span>
@@ -758,9 +770,9 @@ async function scan() {
       track.applyConstraints(/** @type {any} */ ({ advanced: [{ torch: t }] })); torch.setAttribute("aria-pressed", String(t)); };
   }
   video.srcObject = stream; await video.play();
-  const det = new (/** @type {any} */ (self).BarcodeDetector)();
+  let rd; try { rd = await det; } catch (e) { stopScan?.(); throw e; }
   while (on) {
-    const code = (await det.detect(video).catch(() => [])).map(c => c.rawValue?.trim()).find(c => /^FG\d+$/.test(c)); // only the temple's sticker codes: QR codes, ISBNs and other barcodes are ignored
+    const code = (await rd.detect(video).catch(() => [])).map(c => c.rawValue?.trim()).find(c => /^FG\d+$/.test(c)); // only the temple's sticker codes: QR codes, ISBNs and other barcodes are ignored
     if (!on) break;
     const now = Date.now(), held = code === last && (now - seen < 1500 || now - at < 1500); // still in view, or read again within 1.5 s (a shaky hand): one read
     if (code) seen = now;
