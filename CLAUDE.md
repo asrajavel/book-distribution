@@ -8,6 +8,8 @@ update it whenever a requirement is decided or changed.
 - `requirements.md`: what the app must do, what was decided against, and open points.
 - `index.html` + `app.js`: the app.
   Run locally with preview_start "app" (port 8000, the only local origin Google sign-in allows).
+  To sign in locally without Google: `node dev-login.mjs` prints a one-time `localhost:8000/#dev=…` link; open it in the pane
+  (needs `.env.local`, git-ignored: SUPABASE_SECRET_KEY, DEV_EMAIL).
   `sw.js` (bump VERSION on release), `manifest.json`, icons, `privacy.html` (linked from Google's consent screen).
 - `schema.sql`: Supabase tables, row rules, app functions and audit trigger. Applied to the live project;
   run any change there too (Supabase connector) and keep this file matching.

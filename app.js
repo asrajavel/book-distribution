@@ -12,9 +12,6 @@ const CITY = [12.97, 77.59]; // map start when location is denied and no place i
 /** @type {{ me: any, people: Map<number, string>, books: any[], places: any[], events: any[] }} */
 const D = { me: null, people: new Map(), photos: new Map(), active: new Set(), guests: new Set(), reqs: [], all: [], books: [], places: [], events: [] };
 let ME = 0; // signed-in person's id
-const TESTING = () => [8, 79, 38, 76].includes(ME); // features still being tried show only to Rajavel (8), Vishwanatha Dasa (79), SatSank (38) and Tamoha Krishna Das (76)
-const CAN_SCAN = () => TESTING() && !!navigator.mediaDevices?.getUserMedia && matchMedia("(pointer: coarse)").matches; // a phone with a camera
-const PILOT = () => CAN_SCAN() && S.pilot; // the scan-first Distribute, switched on beside the photo
 /** @param {any} p */
 async function q(p) { const { data, error } = await p; if (error) throw error; return data; }
 async function load() {
@@ -112,8 +109,7 @@ const sortedPlaces = date => S.here && date === TODAY
 
 // ---------- state ----------
 const newPick = () => ({ qty: {}, lang: "ENG" }); // books for the next entry
-const S = /** @type {any} */ ({ screen: "loading", tab: "add", add: newPick(), evf: null, adminTab: "map", period: "week", here: null,
-  pilot: (() => { try { return localStorage.getItem("pilot") !== "0"; } catch { return true; } })() }); // on unless switched off on this phone; storage can be blocked: never stop the app opening
+const S = /** @type {any} */ ({ screen: "loading", tab: "add", add: newPick(), evf: null, adminTab: "map", period: "week", here: null });
 let pick = S.add; // the form on screen: book picker, or event details
 
 function startForm() { // the Start event form; reads the location once for today's date
@@ -242,11 +238,11 @@ function evForm(o) {
     ${sec("Volunteers", "people", ICON.plus, "Add volunteers")}
     ${teamList(o)}${payForm(o)}`;
 }
-// Testing: Cash or UPI for the event. UPI shows the host's UPI ID (the last one used), which the payment QR pays.
+// Cash or UPI for the event. UPI shows the host's UPI ID (the last one used), which the payment QR pays.
 const UPI_RE = /^[A-Za-z0-9._-]{2,64}@[A-Za-z0-9.-]{2,64}$/; // as the events.upi check
 const lastUpi = () => D.events.find(e => e.host_id === ME && e.upi)?.upi || "";
-const upiOf = f => TESTING() && f.pay === "upi" ? (f.upi || "").trim() : null; // null = cash
-const payForm = o => !TESTING() ? "" : `${sec("Payment")}<div class="seg" role="group" aria-label="Payment"><i class="cind" aria-hidden="true"></i>${
+const upiOf = f => f.pay === "upi" ? (f.upi || "").trim() : null; // null = cash
+const payForm = o => `${sec("Payment")}<div class="seg" role="group" aria-label="Payment"><i class="cind" aria-hidden="true"></i>${
   [["cash", "Cash"], ["upi", "UPI"]].map(([k, l]) => `<button type="button" data-act="pay" data-arg="${k}" aria-pressed="${o.pay === k}">${l}</button>`).join("")}</div>
   ${o.pay === "upi" ? `<label class="field"><input type="text" inputmode="email" autocapitalize="off" autocomplete="off" spellcheck="false"
     placeholder="UPI ID, eg name@okhdfcbank" data-bind="upi" value="${esc(o.upi)}" aria-label="UPI ID"></label>` : ""}`;
@@ -331,10 +327,8 @@ const VIEWS = {
   add: () => {
     const ev = cur();
     if (!ev) return { title: "Start event", me: true, body: evForm(startForm()), bar: saveBar("Start event") };
-    const pilot = CAN_SCAN(); // the toggle beside the photo
-    if (PILOT()) return { title: "Book distribution", me: true, pilot, lock: true, body: pilotBody(),
+    return { title: "Book distribution", me: true, lock: true, body: pilotBody(),
       bar: totalBar(tot(pickLines(S.add.qty)), "Save", "next", `<button class="btn line man" type="button" data-act="manual">+ Manual</button>`) };
-    return { title: "Book distribution", me: true, pilot, bar: totalBar(tot(pickLines(S.add.qty))), body: picker(S.add) };
   },
   manual: () => ({ title: "Add books", back: "add", body: picker(S.add), bar: totalBar(tot(pickLines(S.add.qty)), "Done", "back") }),
   event: () => {
@@ -473,7 +467,6 @@ function render() {
       ${v.back ? `<button class="round" type="button" data-act="back" aria-label="Back">${ICON.back}</button>` : ""}
       <h1>${v.title}</h1>
       ${v.add ? `<button class="round add" type="button" data-act="${v.add[0]}" aria-label="${v.add[1]}">${ICON.plus}</button>` : ""}
-      ${v.pilot ? `<button class="round${S.pilot ? " add" : ""}" type="button" data-act="pilot" aria-pressed="${!!S.pilot}" aria-label="Scan first">${ICON.cam}</button>` : ""}
       ${v.me ? `<button class="round" type="button" data-act="account" aria-label="Account">${face(D.me.name, D.me.photo)}</button>` : ""}</header>`;
   S.backTo = v.back;
   const open = !!$("view").querySelector(".modal"); // a popup already showing doesn't animate again
@@ -588,7 +581,7 @@ async function save() {
     const f = S.ef, upi = upiOf(f);
     if (upi !== null && !UPI_RE.test(upi)) return toast(upi ? "Check the UPI ID" : "Enter your UPI ID");
     await q(sb.rpc("update_event", { p_event: f.ev, p_date: f.date, p_place: f.place_id, p_volunteers: f.team }));
-    if (TESTING() && upi !== (evOf(f.ev).upi ?? null)) await q(sb.from("events").update({ upi }).eq("id", f.ev));
+    if (upi !== (evOf(f.ev).upi ?? null)) await q(sb.from("events").update({ upi }).eq("id", f.ev));
     await load(); go(f.back);
   } else if (s === "hours") {
     const e = evOf(S.hrs.ev), h = S.hrs.h;
@@ -704,10 +697,6 @@ const ACTS = {
   scan: () => void scan().catch(e => toast(errMsg(e))), // not awaited: the scan loop runs until stopped, and run() would stay busy
   scandone: () => stopScan?.(),
   pay: k => { pick.pay = k; render(); },
-  pilot: () => {
-    S.pilot = !S.pilot; try { localStorage.setItem("pilot", S.pilot ? "1" : "0"); } catch {}
-    stopScan?.(); render();
-  },
   manual: () => go("manual"),
   // Pilot: Save saves the sale first (so it is never forgotten), then a UPI event shows the QR.
   next: async () => {
@@ -844,6 +833,8 @@ document.addEventListener("input", e => { // keep typed values without redrawing
 
 // ---------- start ----------
 async function boot() {
+  const dev = location.hostname === "localhost" && location.hash.match(/^#dev=(\w+)$/)?.[1]; // sign-in link from dev-login.mjs
+  if (dev) { history.replaceState(null, "", location.pathname); await sb.auth.verifyOtp({ token_hash: dev, type: "magiclink" }); }
   const { data: { session } } = await sb.auth.getSession();
   if (location.search.includes("code=")) history.replaceState(null, "", location.pathname); // OAuth return
   if (!session) return go("signin");

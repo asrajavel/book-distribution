@@ -1,3 +1,6 @@
 # Installed Claude skills and agents (reinstall from skills-lock.json / the impeccable skill)
 .claude/skills/
 .claude/agents/
+
+# Local secrets for dev-login.mjs
+.env.local
