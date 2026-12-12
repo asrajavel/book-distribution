@@ -58,6 +58,90 @@ const initials = name => String(name).split(" ").map(w => w[0]).join("").slice(0
 // no-referrer: Google's photo server can refuse requests that send one.
 const face = (name, photo) => photo ? `<img src="${esc(photo)}" alt="" referrerpolicy="no-referrer" data-i="${esc(initials(name))}" onerror="this.replaceWith(this.dataset.i)">` : initials(name);
 const FACE = u => face(D.people.get(u) || "?", D.photos.get(u));
+/** @param {Blob} blob @param {string} name */
+const saveFile = (blob, name) => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+
+// ---------- Excel download: an .xlsx is a zip of XML; stored (not compressed), so no library ----------
+const CRC = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
+/** @param {[string, string][]} files name, text */
+function zip(files) {
+  const enc = new TextEncoder(), out = [], dir = []; let off = 0;
+  const head = (size, fill) => { const b = new Uint8Array(size); fill(new DataView(b.buffer)); return b; };
+  for (const [name, text] of files) {
+    const n = enc.encode(name), d = enc.encode(text); let c = -1;
+    for (const x of d) c = CRC[(c ^ x) & 255] ^ (c >>> 8);
+    c = (c ^ -1) >>> 0;
+    const common = v => { v.setUint16(8, 0x800, true); v.setUint16(14, 33, true); }; // UTF-8 names; date 1980-01-01 (method 0 = stored)
+    out.push(head(30, v => { v.setUint32(0, 0x04034b50, true); v.setUint16(4, 20, true); v.setUint16(6, 0x800, true); v.setUint16(12, 33, true);
+      v.setUint32(14, c, true); v.setUint32(18, d.length, true); v.setUint32(22, d.length, true); v.setUint16(26, n.length, true); }), n, d);
+    dir.push(head(46, v => { v.setUint32(0, 0x02014b50, true); v.setUint16(4, 20, true); v.setUint16(6, 20, true); common(v);
+      v.setUint32(16, c, true); v.setUint32(20, d.length, true); v.setUint32(24, d.length, true); v.setUint16(28, n.length, true); v.setUint32(42, off, true); }), n);
+    off += 30 + n.length + d.length;
+  }
+  const size = dir.reduce((s, b) => s + b.length, 0);
+  return new Blob([...out, ...dir, head(22, v => { v.setUint32(0, 0x06054b50, true); v.setUint16(8, files.length, true); v.setUint16(10, files.length, true);
+    v.setUint32(12, size, true); v.setUint32(16, off, true); })]);
+}
+const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+const xesc = s => esc(String(s).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, ""));
+const serial = ms => ms / 864e5 + 25569; // Excel's day number
+const IST = t => serial(Date.parse(t) + 5.5 * 36e5); // a timestamp as IST date and time
+/** cols: [header, type] with type "" text, "n" number, "d" date (YYYY-MM-DD), "t" time of a timestamp, "dt" date and time of a timestamp
+ * @param {[string, string][]} cols @param {any[][]} rows */
+function sheetXml(cols, rows) {
+  const col = i => String.fromCharCode(65 + i), STY = { d: 2, t: 3, dt: 4 };
+  const cell = (v, i, r) => { const [, ty] = cols[i], ref = col(i) + r;
+    if (v == null || v === "") return "";
+    if (ty === "d") return `<c r="${ref}" s="2"><v>${serial(Date.parse(v + "T00:00Z"))}</v></c>`;
+    if (ty === "t") return `<c r="${ref}" s="3"><v>${IST(v) % 1}</v></c>`;
+    if (ty in STY) return `<c r="${ref}" s="${STY[ty]}"><v>${IST(v)}</v></c>`;
+    if (ty === "n") return `<c r="${ref}"><v>${Number(v)}</v></c>`;
+    return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${xesc(v)}</t></is></c>`; };
+  const widths = cols.map(([h, ty], i) => ty in STY ? (ty === "dt" ? 17 : 12) : Math.min(50, Math.max(h.length + 2, ...rows.map(r => String(r[i] ?? "").length + 2))));
+  return XML + `<worksheet ${NS}><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
+<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>
+<row r="1">${cols.map(([h], i) => `<c r="${col(i)}1" s="1" t="inlineStr"><is><t>${xesc(h)}</t></is></c>`).join("")}</row>
+${rows.map((r, j) => `<row r="${j + 2}">${r.map((v, i) => cell(v, i, j + 2)).join("")}</row>`).join("\n")}</sheetData></worksheet>`;
+}
+/** @param {[string, [string, string][], any[][]][]} sheets name, cols, rows */
+function xlsx(sheets) {
+  const list = sheets.map((_, i) => i + 1);
+  return zip([
+    ["[Content_Types].xml", XML + `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>
+<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+${list.map(i => `<Override PartName="/xl/worksheets/sheet${i}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`],
+    ["_rels/.rels", XML + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ["xl/workbook.xml", XML + `<workbook ${NS} xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map(([n], i) => `<sheet name="${xesc(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets></workbook>`],
+    ["xl/_rels/workbook.xml.rels", XML + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${list.map(i => `<Relationship Id="rId${i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i}.xml"/>`).join("")}
+<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+    ["xl/styles.xml", XML + `<styleSheet ${NS}><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>
+<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="14" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
+<xf numFmtId="20" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="22" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs></styleSheet>`],
+    ...sheets.map(([, c, r], i) => /** @type {[string, string]} */ ([`xl/worksheets/sheet${i + 1}.xml`, sheetXml(c, r)])),
+  ]);
+}
+// Admin "Download all": closed events only, as Sales (a row per book line), Events, Volunteers (a row per person per event).
+function exportAll() {
+  const done = D.events.filter(e => e.closed_at), who = id => D.people.get(id) || "?", where = id => D.places.find(p => p.id === id)?.name || "?";
+  const KIND = { common: "Common", rare: "Rare", kids: "Kids" };
+  const sales = [], events = [], vols = [];
+  for (const e of done) {
+    const place = where(e.place_id), host = who(e.host_id), team = e.team.map(who).join(", "), pay = e.upi ? "UPI" : "Cash";
+    let n = 0, amt = 0;
+    for (const en of [...e.entries].reverse()) for (const l of en.entry_lines) { const b = BOOK(l.book_id) || {};
+      n += l.qty; amt += l.qty * l.price;
+      sales.push([e.date, en.at, e.id, place, host, team, pay, b.name, b.short_name, b.language, KIND[b.kind], b.code, l.qty, l.price, l.qty * l.price]); }
+    events.push([e.date, e.id, place, host, team, e.team.length, e.team.reduce((s, u) => s + (Number(e.hours[u]) || 0), 0), n, amt, pay, e.started_at, e.closed_at, e.gist]);
+    for (const u of e.team) vols.push([e.date, e.id, place, who(u), D.guests.has(u) ? "Yes" : "No", e.hours[u]]);
+  }
+  saveFile(xlsx([
+    ["Sales", [["Date", "d"], ["Time", "t"], ["Event #", "n"], ["Place", ""], ["Host", ""], ["Volunteers", ""], ["Payment", ""], ["Book", ""], ["Short name", ""], ["Language", ""], ["Kind", ""], ["Code", ""], ["Qty", "n"], ["Price", "n"], ["Amount", "n"]], sales],
+    ["Events", [["Date", "d"], ["Event #", "n"], ["Place", ""], ["Host", ""], ["Volunteers", ""], ["Volunteer count", "n"], ["Total hours", "n"], ["Books", "n"], ["Amount", "n"], ["Payment", ""], ["Started", "dt"], ["Closed", "dt"], ["Gist", ""]], events],
+    ["Volunteers", [["Date", "d"], ["Event #", "n"], ["Place", ""], ["Person", ""], ["Guest", ""], ["Hours", "n"]], vols],
+  ]), `book-distribution-${TODAY}.xlsx`);
+}
 const hr = h => h === "" || h == null ? "" : Number(h).toFixed(1); // hours always with one decimal: 1.0
 // Totals: event lines use the price at the time of sale; the picker uses today's price.
 const tot = ls => ls.reduce((t, l) => ({ n: t.n + l.qty, amt: t.amt + l.qty * l.price }), { n: 0, amt: 0 });
@@ -385,7 +469,7 @@ const VIEWS = {
         <label class="field">${ICON.pin}<input id="rn-name" data-bind="rn" value="${esc(S.rn.name)}" aria-label="Place name"></label>
         <div class="two"><button class="btn soft" type="button" data-act="rnno">Cancel</button><button class="btn" type="button" data-act="rnyes">Save</button></div></div></div>` : "") };
     if (S.adminTab === "events") { const live = D.events.filter(e => !e.closed_at), done = D.events.filter(e => e.closed_at);
-      return { title: "Admin", me: true, body: tabs + (D.events.length ? (live.length ? sec('Live now<i class="dot"></i>') + `<ul class="list">${live.map(evRow).join("")}</ul>` : "") + evList(done) : EMPTY("No events yet")) }; }
+      return { title: "Admin", me: true, bar: done.length ? `<div class="bar end"><button class="btn soft csv" type="button" data-act="xlsx">${ICON.download}Download all</button></div>` : "", body: tabs + (D.events.length ? (live.length ? sec('Live now<i class="dot"></i>') + `<ul class="list">${live.map(evRow).join("")}</ul>` : "") + evList(done) : EMPTY("No events yet")) }; }
     if (S.adminTab === "people") return { title: "Admin", me: true, body: tabs + (D.reqs.length ? `${sec("Requests")}<ul class="list">${D.reqs.map(p => `<li class="row">
         <div class="avatar">${face(p.name, p.photo)}</div><div class="info"><div class="name">${esc(p.name)}</div><div class="sub">${esc(p.phone)}</div><div class="sub" style="white-space:normal;overflow-wrap:anywhere">${esc(p.email)}</div></div>
         <button class="round" type="button" data-act="reject" data-arg="${p.id}" aria-label="Reject ${esc(p.name)}">${ICON.x}</button>
@@ -679,10 +763,9 @@ const ACTS = {
     const st = placeStats(), cell = v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v;
     const rows = [["Name", "Latitude", "Longitude", "Events", "Books"], ...[...D.places].sort((a, b) => a.name.localeCompare(b.name))
       .map(p => [p.name.replace(/^[=+\-@]/, "'$&"), p.lat, p.lng, st.get(p.id).ev, st.get(p.id).n])]; // ' stops Excel running a name as a formula
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob(["﻿" + rows.map(r => r.map(cell).join(",")).join("\r\n")], { type: "text/csv" })); // BOM: Excel reads it as UTF-8
-    a.download = `places-${TODAY}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    saveFile(new Blob(["﻿" + rows.map(r => r.map(cell).join(",")).join("\r\n")], { type: "text/csv" }), `places-${TODAY}.csv`); // BOM: Excel reads it as UTF-8
   },
+  xlsx: exportAll,
   rnyes: async () => {
     const name = S.rn.name.trim();
     if (!name) return toast("Name this place");
