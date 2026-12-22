@@ -618,11 +618,13 @@ window.addEventListener("popstate", () => {
 const toTab = a => { S.tab = a; go(a, "fade"); }; // after a save or delete: nothing left to discard
 // Deeper screens slide in from the right, back slides them out, tabs fade (where the browser has View Transitions).
 const still = matchMedia("(prefers-reduced-motion: reduce)");
+const scrolls = {}; // where each screen was scrolled when last left; back returns there
 function go(screen, dir = screen === S.backTo ? "back" : "fwd") {
   if (stopScan && screen !== "add") stopScan();
+  scrolls[S.screen] = scrollY;
   S.screen = screen; S.qr = false; S.del = null; S.rej = null; S.acct = false; S.leave = null;
   if (pick) pick.more = false; // "More books" folds on leaving the screen
-  const show = () => { render(); window.scrollTo(0, 0); };
+  const show = () => { render(); window.scrollTo(0, dir === "back" ? scrolls[screen] || 0 : 0); };
   if (!document.startViewTransition || still.matches) return show();
   document.documentElement.dataset.nav = dir;
   document.startViewTransition(show);
@@ -679,7 +681,7 @@ async function save() {
     const name = (S.np.name || "").trim();
     if (!name) return toast("Name this place");
     const row = await q(sb.from("places").insert({ name, lat: S.np.lat, lng: S.np.lng }).select("id").single());
-    await load(); pick.place_id = row.id; go(S.plBack);
+    await load(); pick.place_id = row.id; go(S.plBack, "back");
   }
   toast("Saved");
 }
@@ -704,7 +706,7 @@ const ACTS = {
   install: async () => { await installEvt?.prompt(); installEvt = null; render(); },
   noinstall: () => { S.noInstall = true; render(); },
   places: () => { S.plBack = S.screen; S.pq = ""; go("places"); }, // pick is still the form that opened it
-  place: id => { pick.place_id = +id; go(S.plBack); },
+  place: id => { pick.place_id = +id; go(S.plBack, "back"); },
   newplace: () => {
     const start = S.here || { lat: cityStart()[0], lng: cityStart()[1] };
     S.np = { name: (S.pq || "").trim(), ...start, auto: true }; // a failed search carries over as the name
