@@ -5,7 +5,7 @@ declare
   ua uuid := gen_random_uuid(); ub uuid := gen_random_uuid(); uc uuid := gen_random_uuid();
   ud uuid := gen_random_uuid(); ue uuid := gen_random_uuid(); uf uuid := gen_random_uuid();
   a bigint; b bigint; c bigint; d bigint; pe bigint; pf bigint; g bigint;
-  bk1 bigint; bk2 bigint; pl bigint; ev bigint; ev_b bigint; en bigint; n int; t text;
+  bk1 bigint; bk2 bigint; pl bigint; ev bigint; ev_b bigint; en bigint; n int; t text; j jsonb;
 begin
   -- Setup as postgres
   insert into auth.users (id, email) values
@@ -89,6 +89,15 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', uc, 'email', 't_c@x.test', 'role', 'authenticated')::text, true);
   select count(*) into n from events where id in (ev, ev_b);
   if n <> 0 then raise exception 'outsider sees events'; end if;
+  -- but C gets the totals: 2 books, 2.5 event hours (the longest), 4 volunteer hours, books shared by hours; B's open event has no books yet
+  j := analytics(current_date, current_date);
+  select count(*) into n from jsonb_array_elements(j -> 'places') x where (x ->> 'id')::bigint = pl
+    and (x ->> 'n')::numeric = 2 and (x ->> 'ph')::numeric = 2.5 and (x ->> 'vh')::numeric = 4;
+  if n <> 1 then raise exception 'analytics place totals: %', j -> 'places'; end if;
+  select count(*) into n from jsonb_array_elements(j -> 'people') x where ((x ->> 'id')::bigint, (x ->> 'h')::numeric, (x ->> 'n')::numeric) in ((a, 2.5, 1.25), (b, 1.5, 0.75));
+  if n <> 2 then raise exception 'analytics people totals: %', j -> 'people'; end if;
+  j := analytics('1990-01-01', '1990-01-07');
+  if (j ->> 'events')::int <> 0 or j -> 'people' <> '[]' or j -> 'days' = '[]' then raise exception 'analytics ignores the dates: %', j; end if;
   -- C adds a guest, reused by name; the guest shows and can go on an event
   g := add_guest(' T Guest ');
   if add_guest('t guest') <> g then raise exception 'guest not reused by name'; end if;
@@ -129,6 +138,8 @@ begin
   -- E is pending: sees nobody and nothing, can't start an event or approve self
   select count(*) into n from people;
   if n <> 0 then raise exception 'pending user sees % people', n; end if;
+  j := analytics();
+  if (j ->> 'events')::int <> 0 or j -> 'days' <> '[]' then raise exception 'pending user reads analytics'; end if;
   begin perform start_event(current_date, pl, '{}'); raise exception 'pending user started an event';
   exception when raise_exception then if sqlerrm <> 'Not signed up' then raise; end if; end;
   begin perform approve(pe); raise exception 'pending user approved self';
@@ -183,6 +194,26 @@ begin
   if n <> 0 then raise exception 'non-Google photo kept'; end if;
   select count(*) into n from audit_log where action = 'DELETE' and table_name = 'entry_lines' and person_id = a;
   if n <> 1 then raise exception 'cascade delete not audited'; end if;
+
+  -- Per hour leaves out events at 20 or more books per volunteer hour; the totals keep them
+  for i in 19..20 loop
+    insert into events (date, place_id, host_id, closed_at) values (current_date - 3650, pl, a, now()) returning id into ev;
+    insert into event_volunteers (event_id, person_id, hours) values (ev, a, 1);
+    insert into entries (event_id) values (ev) returning id into en;
+    insert into entry_lines (entry_id, book_id, qty, price) values (en, bk1, i, 2);
+  end loop;
+  -- An open event's 5 books count in the totals and the days, not in anyone's books or in per hour
+  insert into events (date, place_id, host_id) values (current_date - 3650, pl, pe) returning id into ev;
+  insert into event_volunteers (event_id, person_id) values (ev, pe), (ev, a);
+  insert into entries (event_id) values (ev) returning id into en;
+  insert into entry_lines (entry_id, book_id, qty, price) values (en, bk1, 5, 2);
+  j := analytics(current_date - 3650, current_date - 3650);
+  select count(*) into n from jsonb_array_elements(j -> 'people') x
+    where x - 'name' in (jsonb_build_object('id', a, 'h', 2, 'n', 39, 'rh', 1, 'rn', 19), jsonb_build_object('id', pe, 'h', 0, 'n', 0, 'rh', 0, 'rn', 0));
+  if n <> 2 or (j ->> 'events')::int <> 3 or j #> '{places,0}' <> jsonb_build_object('id', pl, 'name', j #>> '{places,0,name}', 'n', 44, 'ph', 2, 'vh', 2, 'rn', 19, 'rph', 1, 'rvh', 1)
+    then raise exception 'per hour rule, open event: %', j; end if;
+  if j -> 'books' <> jsonb_build_array(jsonb_build_object('id', bk1, 'n', 44, 'amt', 88)) then raise exception 'value of books: %', j -> 'books'; end if;
+  if not j -> 'days' @> jsonb_build_array(jsonb_build_object('d', current_date - 3650, 'n', 44)) then raise exception 'open event not in the days'; end if;
 
   raise exception 'ALL TESTS PASSED';
 end $$;

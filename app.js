@@ -168,6 +168,9 @@ const ICON = {
   past: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
   download: '<svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
   edit: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
+  stats: '<svg viewBox="0 0 24 24"><rect x="4" y="12" width="4" height="8" rx="1"/><rect x="10" y="5" width="4" height="15" rx="1"/><rect x="16" y="9" width="4" height="11" rx="1"/></svg>',
+  info: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg>',
+  down: '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>',
   admin: '<svg viewBox="0 0 24 24"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg>',
   ok: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',
   mail: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>',
@@ -193,7 +196,8 @@ const sortedPlaces = date => S.here && date === TODAY
 
 // ---------- state ----------
 const newPick = () => ({ qty: {}, lang: "ENG" }); // books for the next entry
-const S = /** @type {any} */ ({ screen: "loading", tab: "add", add: newPick(), evf: null, adminTab: "map", period: "week", here: null });
+const S = /** @type {any} */ ({ screen: "loading", tab: "add", add: newPick(), evf: null, adminTab: "map", period: "week", here: null,
+  an: { tab: "summary", wk: null, psort: "h", plsort: "n", lang: "ENG", more: false, moreT: false, map: false, pop: null } }); // Analytics; wk: the chosen week's Monday, "today", or null = all dates
 let pick = S.add; // the form on screen: book picker, or event details
 
 function startForm() { // the Start event form; reads the location once for today's date
@@ -235,11 +239,12 @@ function picker(p) {
 // A title without one gets the grey slot, and is remembered (self.noCover) so it isn't fetched again on every render.
 const coverOf = b => `covers/${b.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}.webp`;
 const GREY = `<span class="cover" style="background:var(--fill)"></span>`;
+const coverImg = b => { const src = coverOf(b); return /** @type {any} */ (self).noCover?.has(src) ? GREY : `<img class="cover" src="${src}" alt="" loading="lazy"
+        onerror="(self.noCover ||= new Set).add(this.getAttribute('src')); this.outerHTML = this.dataset.g" data-g="${esc(GREY)}">`; };
 function bookRow(p, b) {
-  const n = p.qty[b.id] || 0, src = coverOf(b);
+  const n = p.qty[b.id] || 0;
   return `<li class="row${n ? " on" : ""}">
-      ${/** @type {any} */ (self).noCover?.has(src) ? GREY : `<img class="cover" src="${src}" alt="" loading="lazy"
-        onerror="(self.noCover ||= new Set).add(this.getAttribute('src')); this.outerHTML = this.dataset.g" data-g="${esc(GREY)}">`}
+      ${coverImg(b)}
       <div class="info"><div class="name">${SHORT(b)} <span class="lang">${b.language}</span></div><div class="sub num">${rupees(b.price)}</div></div>
       <div class="step">
         <button type="button" data-id="${b.id}" data-d="-1" aria-label="One less ${esc(b.name)}"${n ? "" : " disabled"}>−</button><output>${n}</output>
@@ -401,6 +406,145 @@ function installHint() { // in a browser tab only
   return `<div class="install"><p>${msg}</p>${installEvt ? `<button class="hlink" type="button" data-act="install" style="color:var(--accent)">Install</button>` : ""}<button type="button" data-act="noinstall" aria-label="Hide">×</button></div>`;
 }
 
+// ---------- analytics ----------
+// Totals of all events, added up by the database (public.analytics): the row rules hide other people's events from the app.
+const TRIAL = [8, 38]; // people ids who see the tab while it is tried out; only hidden in the app, the database answers everyone approved
+const AN = {}; let DAYS = []; // answers by week (its Monday, "today" or "all"), and books per day over all dates
+async function loadAn(wk = S.an.wk) {
+  const k = wk || "all";
+  const r = await q(sb.rpc("analytics", wk === "today" ? { p_from: TODAY, p_to: TODAY } : wk ? { p_from: wk, p_to: plus(wk, 6) } : {}));
+  AN[k] = r; DAYS = r.days;
+}
+// Per hour uses rn, rh, rph: public.analytics leaves the events at 20 or more books per volunteer hour out of them.
+const BOOKMAP = `<div class="map fill"><div class="lmap" id="map" role="img" aria-label="Books distributed by place"></div></div>`;
+const MIN_H = 3, MIN_ALL = 30, MIN_WK = 10; // hours needed before a per-hour number is shown: a place; a person over all dates, and in a week
+const sum = (xs, f) => xs.reduce((t, x) => t + f(x), 0);
+const n0 = n => Math.round(n).toLocaleString("en-IN");
+const n1 = n => n.toLocaleString("en-IN", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const rate = (n, h, enough = h, min = MIN_H) => !h || enough < min ? -1 : n / h; // -1: too few hours, shown as –
+// Weeks run Monday to Sunday, numbered as in the calendar (ISO: the week belongs to its Thursday's year).
+const plus = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
+const monday = d => plus(d, -((new Date(d).getUTCDay() + 6) % 7));
+const weekNo = mon => { const thu = plus(mon, 3); return Math.floor((Date.parse(thu) - Date.parse(thu.slice(0, 4) + "-01-01")) / 6048e5) + 1; };
+const dayMon = d => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+function weekDates(mon, year = true) { // 7 – 13 Dec, 28 Dec – 3 Jan; with the year when it isn't this one
+  const end = plus(mon, 6), y = end.slice(0, 4);
+  return `${mon.slice(0, 7) === end.slice(0, 7) ? +mon.slice(8) : dayMon(mon)} – ${dayMon(end)}${year && y !== TODAY.slice(0, 4) ? " " + y : ""}`;
+}
+const isToday = () => S.an.wk === "today"; // mostly open events, so Summary and Places show no hours: they are entered when an event closes
+const when = () => isToday() ? "Today" : S.an.wk ? `Week ${weekNo(S.an.wk)} (${weekDates(S.an.wk)})` : "All dates";
+const inDays = (from, to) => sum(DAYS.filter(x => x.d >= from && x.d <= to), x => x.n);
+
+const head = (title, right = "") => `<div class="sec tight"><h2>${title}</h2>${right}</div>`;
+const bar = (v, max) => `<span class="bar1"><i style="width:${v / max * 100}%"></i></span>`;
+const TOP = 10; // longer lists open with "Show all"
+const cut = (rows, k = "more") => S.an[k] ? rows : rows.slice(0, TOP);
+const more = (total, k = "more") => total > TOP ? `<button class="link" type="button" data-act="anall" data-arg="${k}" aria-expanded="${S.an[k]}">Show ${S.an[k] ? "less" : "all"}</button>` : "";
+/** People and Places: the name, under it a bar and three columns that never move; their headings sort.
+ * @param {any[]} all @param {string} act the sort's action, also its key in S.an
+ * @param {[string, string, (x: any) => number, (n: number) => string][]} cols key, heading, value (-1 = none), format
+ * @param {any} [me] your own row, repeated on top */
+function ranking(all, act, [one, many], cols, me) {
+  const on = cols.find(c => c[0] === S.an[act]) || cols[0], val = on[2];
+  const rows = [...all].sort((a, b) => val(b) - val(a) || b.n - a.n || a.name.localeCompare(b.name)), max = Math.max(.1, ...rows.map(val));
+  const li = (x, pin) => `<li class="row${x === me && !pin ? " mine" : ""}" data-k="${pin ? "me" : x.id}"><span class="rank">${val(x) < 0 ? "–" : rows.indexOf(x) + 1}</span><div class="info"><div class="name">${esc(x.name)}${pin ? ' <span class="tag">You</span>' : ""}</div>
+    <div class="nums num">${val(x) < 0 ? '<span class="bar1"></span>' : bar(val(x), max)}${cols.map(c => `<span${c === on ? ' class="on"' : ""}>${c[2](x) < 0 ? "–" : c[3](c[2](x))}</span>`).join("")}</div></div></li>`;
+  const ul = (xs, pin) => `<ul class="list an">${xs.map(x => li(x, pin)).join("")}</ul>`;
+  return head(`${n0(all.length)} ${all.length === 1 ? one : many}`, cols.length === 1 ? `<span class="muted">${cols[0][1]}</span>` : `<div class="seg mini" role="group" aria-label="Sort by">${cols.map(c =>
+      `<button type="button" data-act="${act}" data-arg="${c[0]}" aria-pressed="${c === on}">${c[1]}${c === on ? " ↓" : ""}</button>`).join("")}</div>`)
+    + (me ? ul([me], true) : "") + ul(cut(rows)) + more(all.length);
+}
+/** @param {{ k: string, n: number, c: string }[]} xs name, books, colour */
+function pie(xs, all) {
+  let t = 0;
+  const at = v => { const a = v / all * 2 * Math.PI; return `${(50 + 50 * Math.sin(a)).toFixed(2)} ${(50 - 50 * Math.cos(a)).toFixed(2)}`; };
+  const slice = x => { const from = t; t += x.n; return x.n === all ? `<circle cx="50" cy="50" r="50" fill="${x.c}"/>`
+    : `<path d="M50 50L${at(from)}A50 50 0 ${x.n > all / 2 ? 1 : 0} 1 ${at(t)}Z" fill="${x.c}"/>`; };
+  return `<div class="panel pie num"><svg viewBox="0 0 100 100" aria-hidden="true">${xs.map(slice).join("")}</svg>
+    <dl>${xs.map(x => `<dt><i style="background:${x.c}"></i>${x.k}</dt><dd>${n0(x.n)}</dd><dd class="muted">${Math.round(x.n / all * 100)}%</dd>`).join("")}</dl></div>`;
+}
+const ANVIEWS = { // each draws one answer of public.analytics
+  summary: a => {
+    const all = !isToday(), wk = S.an.wk, cols = []; // Today: no hours yet, no chart
+    const top = [[n0(sum(a.books, b => b.n)), "Books"], [rupees(sum(a.books, b => b.amt)), "Value of books"], all && [n1(sum(a.places, p => p.vh)), "Volunteer hours"]];
+    const facts = [["Distinct volunteers", n0(a.people.length)], ["Distinct places", n0(a.places.length)], all && ["Event hours", n1(sum(a.places, p => p.ph))]];
+    const boxes = `<div class="panel hero">${top.filter(Boolean).map(([v, t]) => `<div><strong>${v}</strong><span>${t}</span></div>`).join("")}</div>
+      <dl class="panel facts num">${facts.filter(Boolean).map(([t, v]) => `<dt>${t}</dt><dd>${v}</dd>`).join("")}</dl>`;
+    if (!all) return boxes;
+    if (wk) for (let i = 0; i < 7; i++) { const d = plus(wk, i); cols.push({ n: inDays(d, d), a: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][i], b: +d.slice(8) }); }
+    else for (let w = monday(DAYS[0].d); w <= DAYS[DAYS.length - 1].d; w = plus(w, 7)) cols.push({ n: inDays(w, plus(w, 6)), a: `Week ${weekNo(w)}`, b: weekDates(w, false).replace(" – ", "–"), w });
+    const max = Math.max(1, ...cols.map(c => c.n));
+    return `${boxes}
+      ${head(wk ? "Books by day" : "Books by week")}
+      <div class="panel cols${wk ? "" : " wks"}">${cols.map(c => { const t = c.w && c.n ? "button" : "div"; // tap a week to choose it
+        return `<${t}${t === "button" ? ` type="button" data-act="anweek" data-arg="${c.w}" aria-label="${c.a}, ${booksN(c.n)}. Show this week"` : ""}><span class="plot">${c.n ? n0(c.n) : ""}<i style="height:${c.n / max * 120}px"></i></span><small>${c.a}<br>${c.b}</small></${t}>`; }).join("")}</div>`;
+  },
+  people: a => {
+    const got = (p, v) => p.h || p.n ? v : -1; // only on open events so far: – until one closes
+    return `<button class="note" type="button" data-act="anpop" data-arg="books"><span>${ICON.info}Important: Book counts are estimates</span>Click to read more</button>`
+    + ranking(a.people, "psort", ["person", "people"], [["h", "Hours", p => got(p, p.h), n1], ["n", "Books", p => got(p, p.n), n => "~" + n0(n)], ["r", "Per hour", p => rate(p.rn, p.rh, p.h, S.an.wk ? MIN_WK : MIN_ALL), r => "~" + n1(r)]],
+      a.people.find(p => p.id === ME));
+  },
+  places: a => `<div class="seg" role="group" aria-label="View"><i class="cind" aria-hidden="true"></i>${[["", "List"], ["1", "Map"]].map(([k, l]) =>
+      `<button type="button" data-act="anmap" data-arg="${k}" aria-pressed="${!!k === S.an.map}">${l}</button>`).join("")}</div>` + (S.an.map ? BOOKMAP : ranking(a.places, "plsort", ["place", "places"], [["h", "Hours", p => p.ph, n1], ["n", "Books", p => p.n, n0], ["r", "Per hour", p => rate(p.rn, p.rph), n1]].filter(c => c[0] === "n" || !isToday()))),
+  books: a => {
+    const rows = a.books.map(x => ({ n: x.n, b: BOOK(x.id) })).filter(x => x.b).sort((x, y) => y.n - x.n), all = sum(rows, x => x.n);
+    if (!all) return EMPTY("No books");
+    const by = (xs, f) => { const m = new Map(); xs.forEach(x => m.set(f(x.b), (m.get(f(x.b)) || 0) + x.n)); return m; };
+    const lang = by(rows, b => b.language), OWN = ["KIDS", "KAN", "ENG", "TEL"]; // these keep their colour whatever the week; the rest are one slice
+    const slices = [...OWN.map(k => [k, lang.get(k) || 0]), ["Other", sum(rows, x => OWN.includes(x.b.language) ? 0 : x.n)]]
+      .map(([k, n], i) => ({ k, n, c: `var(--pie${i + 1})` })).filter(x => x.n);
+    const titles = [...by(rows.filter(x => x.b.kind !== "kids"), b => b.name)].sort((x, y) => y[1] - x[1]); // one bar per title, all its languages together
+    const label = name => SHORT(D.books.find(b => b.name === name && b.kind !== "kids"));
+    const langs = tags().filter(l => lang.get(l)), on = langs.includes(S.an.lang) ? S.an.lang : langs[0], mine = rows.filter(x => x.b.language === on);
+    return head("Books by language", `<span class="muted num">${n0(all)} books</span>`) + pie(slices, all)
+      + (titles.length ? head("Books by title", `<span class="muted num">${n0(sum(titles, x => x[1]))} without KIDS</span>`)
+        + `<dl class="panel lbars num">${cut(titles, "moreT").map(([t, n]) => `<dt>${label(t)}</dt><dd><i style="width:${n / titles[0][1] * 78}%"></i>${n0(n)}</dd>`).join("")}</dl>` + more(titles.length, "moreT") : "")
+      + head("Top books") + `<div class="chips" role="group" aria-label="Language"><i class="cind" aria-hidden="true"></i>${langs.map(l =>
+        `<button class="chip" type="button" data-act="anlang" data-arg="${l}" aria-pressed="${l === on}">${l} <span class="cnt num">${n0(lang.get(l))}</span></button>`).join("")}</div>
+      <ul class="list an">${cut(mine).map((x, i) => `<li class="row"><span class="rank">${i + 1}</span>${coverImg(x.b)}
+        <div class="info"><div class="name">${SHORT(x.b)}</div>${bar(x.n, mine[0].n)}</div><div class="end num"><strong>${n0(x.n)}</strong></div></li>`).join("")}</ul>` + more(mine.length);
+  },
+};
+const MOVE = { duration: 400, easing: "cubic-bezier(.2, .8, .2, 1)" };
+let grown = ""; // the list whose bars have slid out; a redraw of the same list keeps still
+function growBars() {
+  const bars = still.matches ? [] : [...$("view").querySelectorAll(".bar1 i, .lbars i")], key = bars.length ? S.an.tab + S.an.wk : "";
+  if (key !== grown) bars.forEach(b => b.animate([{ width: 0 }, { width: b.style.width }], MOVE));
+  grown = key;
+}
+function sortBy(act, k) { // rows glide from their old places to the new ones, bars from the old length to the new
+  const rows = () => [...$("view").querySelectorAll(".an li")].map(li => { const i = li.querySelector(".bar1 i"); return { li, i, k: li.dataset.k, y: li.offsetTop, w: i?.offsetWidth || 0 }; });
+  const was = new Map(rows().map(r => [r.k, r]));
+  S.an[act] = k; S.an.more = false; render();
+  if (!still.matches) rows().forEach(r => {
+    const o = was.get(r.k);
+    r.li.animate(o ? [{ transform: `translateY(${o.y - r.y}px)` }, { transform: "none" }] : [{ opacity: 0 }, { opacity: 1 }], MOVE);
+    r.i?.animate([{ width: `${o ? o.w : 0}px` }, { width: `${r.w}px` }], MOVE);
+  });
+}
+const OKBTN = `<button class="btn" type="button" data-act="anclose">OK</button>`;
+const ANPOPS = {
+  when: () => {
+    const wks = [...new Set(DAYS.map(x => monday(x.d)))].reverse(), row = (wk, title, sub = "", n = null) =>
+      `<li><button class="row${S.an.wk === wk ? " on" : ""}" type="button" data-act="anweek" data-arg="${wk || ""}"${S.an.wk === wk ? ' aria-current="true"' : ""}><div class="info"><div class="name">${title}</div>${sub ? `<div class="sub">${sub}</div>` : ""}</div>
+        ${n == null ? "" : `<div class="end muted num">${n0(n)} book${n === 1 ? "" : "s"}</div>`}</button></li>`;
+    return `<h3>Dates</h3><ul class="list weeks">${row(null, "All dates", "", sum(DAYS, x => x.n))}${row("today", 'Today<i class="dot"></i>')}${wks.map(w =>
+      row(w, `Week ${weekNo(w)}${w === monday(TODAY) ? ' <span class="tag">This week</span>' : ""}`, weekDates(w), inDays(w, plus(w, 6)))).join("")}</ul>`;
+  },
+  books: () => `<h3>Book counts are estimates</h3><p>We know how many books an event sold, but not who sold them. So we divide the books by hours.</p>
+    <p class="eg"><b>Example: 100 books in an event</b><br>Volunteer 1: 6 hours → 60 books<br>Volunteer 2: 4 hours → 40 books</p>
+    <div class="eg"><b>Not counted in per hour calculation</b><ul><li>Bulk orders: 20 or more books per person in an hour</li><li>All dates: people with less than ${MIN_ALL} hours</li><li>Today or one week: people with less than ${MIN_WK} hours</li></ul></div>${OKBTN}`,
+};
+function anBody() {
+  const a = AN[S.an.wk || "all"], tabs = [["summary", "Summary"], ["people", "People"], ["places", "Places"], ["books", "Books"]];
+  return `<div class="seg" role="group" aria-label="Analytics"><i class="cind" aria-hidden="true"></i>${tabs.map(([k, l]) =>
+      `<button type="button" data-act="antab" data-arg="${k}" aria-pressed="${k === S.an.tab}">${l}</button>`).join("")}</div>
+    <button class="field when" type="button" data-act="anpop" data-arg="when" aria-haspopup="dialog">${ICON.cal}<span>${when()}</span>${ICON.down}</button>
+    ${a ? a.events ? ANVIEWS[S.an.tab](a) : EMPTY("No events") : EMPTY(esc(S.an.err || "Loading…"))}`
+    + (S.an.pop ? `<div class="modal"><button class="scrim" type="button" data-act="anclose" aria-label="Close"></button><div class="card" role="dialog" aria-modal="true">${ANPOPS[S.an.pop]()}</div></div>` : "");
+}
+
 // ---------- screens: each returns { title, back, body, bar } ----------
 const VIEWS = {
   signin: () => ({ bare: true, body: `<div class="center">
@@ -443,6 +587,7 @@ const VIEWS = {
     const rows = D.events.filter(e => e.closed_at && e.team.includes(ME));
     return { title: "History", me: true, body: rows.length ? evList(rows) : EMPTY("No past events") };
   },
+  stats: () => ({ title: "Analytics", me: true, fill: circlesOn() === "stats", body: anBody() }),
   pastev: () => { const ev = evOf(S.pv); return { title: "Event", back: S.pvBack, body: evBody(ev), bar: totalBar(tot(evLines(ev)), "") }; },
   edit: () => ({ title: S.ed.entry ? "Edit entry" : "Add entry", back: S.ed.back, bar: totalBar(tot(pickLines(S.ed.qty)), "Save", "save", S.ed.entry ? delBtn("entry") : ""),
     body: picker(S.ed) + (S.ed.entry ? delModal("Delete entry?") : "") }),
@@ -498,16 +643,17 @@ const VIEWS = {
       + (S.rej ? modal(`Reject ${esc(D.reqs.find(p => p.id === S.rej)?.name)}?`, "rejno", "rejyes", "Reject", undefined, "They can sign up again.") : "") };
     const period = `<div class="seg" role="group" aria-label="Period"><i class="cind" aria-hidden="true"></i>${Object.entries(PERIODS).map(([k, [l]]) =>
         `<button type="button" data-act="period" data-arg="${k}" aria-pressed="${k === S.period}">${l}</button>`).join("")}</div>`;
-    return { title: "Admin", me: true, fill: true, body: tabs + period + `<div class="map fill"><div class="lmap" id="map" role="img" aria-label="Books distributed by place"></div></div>` };
+    return { title: "Admin", me: true, fill: true, body: tabs + period + BOOKMAP };
   },
 };
 
 // ---------- maps ----------
-let map = null, circles = null; // circles: the Admin map's layer, null on the other maps
+let map = null, circles = null; // circles: the book circles' layer (Admin map, Analytics Places), null on the other maps
+const circlesOn = () => S.screen === "admin" && S.adminTab === "map" ? "admin" : S.screen === "stats" && S.an.tab === "places" && S.an.map ? "stats" : "";
 const MAPPIN = c => `<svg class="${c}" viewBox="0 0 24 32" aria-hidden="true"><path d="M12 31s10-9.500 10-18A10 10 0 0 0 2 13c0 8.500 10 18 10 18z"/><circle cx="12" cy="12.500" r="4"/></svg>`;
 function mountMap() {
   const el = document.getElementById("map");
-  if (circles && el && S.screen === "admin" && S.adminTab === "map") { // still on the Admin map: keep it (its tiles, place and zoom), redraw only the circles
+  if (el && circles?.kind === circlesOn()) { // still on the same map: keep it (its tiles, place and zoom), redraw only the circles
     el.replaceWith(map.getContainer()); return drawCircles();
   }
   if (map) { map.remove(); map = circles = null; }
@@ -542,15 +688,16 @@ function mountMap() {
     map.locate({ watch: true, enableHighAccuracy: true });
     return;
   }
-  circles = L.layerGroup().addTo(map);
+  circles = L.layerGroup().addTo(map); circles.kind = circlesOn();
   map.on("zoomend", () => circles.shrink?.());
   drawCircles();
 }
 function drawCircles() { // books per place in the chosen period; the map moves to fit them only when the period changes
   const el = map.getContainer(), accent = getComputedStyle(el).getPropertyValue("--accent").trim();
   circles.clearLayers();
-  const from = ago(PERIODS[S.period][1]), by = new Map();
-  D.events.filter(e => e.date >= from).forEach(e => by.set(e.place_id, (by.get(e.place_id) || 0) + tot(evLines(e)).n));
+  const stats = circles.kind === "stats", period = stats ? S.an.wk || "all" : S.period, from = ago(PERIODS[S.period][1]), by = new Map();
+  if (stats) AN[period].places.forEach(p => by.set(p.id, p.n));
+  else D.events.filter(e => e.date >= from).forEach(e => by.set(e.place_id, (by.get(e.place_id) || 0) + tot(evLines(e)).n));
   const max = Math.max(1, ...by.values()), pts = [], dots = [];
   D.places.filter(p => by.get(p.id)).sort((a, b) => by.get(b.id) - by.get(a.id)).forEach(p => { // largest first, so small circles stay on top and tappable
     const n = by.get(p.id);
@@ -565,8 +712,8 @@ function drawCircles() { // books per place in the chosen period; the map moves 
     const z = map.getZoom(); el.classList.toggle("far", z < 11);
     dots.forEach(([c, r]) => c.setRadius(Math.max(3, r * Math.min(1, 1.4 ** (z - 11)))));
   };
-  if (circles.period !== S.period) {
-    circles.period = S.period;
+  if (circles.period !== period) {
+    circles.period = period;
     if (pts.length) map.fitBounds(pts, { padding: [40, 40], maxZoom: 16, animate: !still.matches }); else map.setView(cityStart(), 12);
   }
   circles.shrink();
@@ -604,12 +751,14 @@ function render() {
       pill.animate([{ transform: `translateX(${from[0] - on.offsetLeft}px)`, width: `${from[1]}px` }, { transform: "none", width: `${on.offsetWidth}px` }],
         { duration: 280, easing: "cubic-bezier(.2, .8, .2, 1)" });
   });
+  const wks = $("view").querySelector(".wks"); if (wks) wks.scrollLeft = wks.scrollWidth; // the week chart opens at the latest week
+  growBars();
   if (open) $("view").querySelector(".modal")?.classList.add("still");
   if ($("view").querySelector(".flash")) S.flash = null; // the saved entry has been seen once
   $("view").style.flex = v.bare || v.fill || v.lock ? "1" : "";
   $("app").classList.toggle("lock", !!v.lock); // one screen high: only the list inside scrolls
   $("bottom").hidden = !!v.bare;
-  const tabs = [["add", "Distribute"], ["event", "Event"], ["past", "History"], ["admin", "Admin"]].filter(([k]) => k !== "admin" || D.me?.is_admin);
+  const tabs = [["add", "Distribute"], ["event", "Event"], ["past", "History"], ["stats", "Analytics"], ["admin", "Admin"]].filter(([k]) => k === "admin" ? D.me?.is_admin : k !== "stats" || TRIAL.includes(ME));
   const ti = tabs.findIndex(([k]) => k === S.tab);
   $("bottom").innerHTML = v.bare ? "" : (v.bar || "") + `<nav class="tabs" aria-label="Sections" style="--n:${tabs.length}"><i class="ind" style="--i:${ti}" aria-hidden="true"></i>${
     tabs.map(([k, l]) =>
@@ -625,11 +774,11 @@ function render() {
   mountMap();
   syncBack();
   keepAdd();
-  try { if (D.me) sessionStorage.setItem("at", JSON.stringify({ me: ME, tab: S.tab, screen: S.screen, adminTab: S.adminTab, period: S.period, pv: S.pv, pvBack: S.pvBack })); } catch {}
+  try { if (D.me) sessionStorage.setItem("at", JSON.stringify({ me: ME, tab: S.tab, screen: S.screen, adminTab: S.adminTab, period: S.period, pv: S.pv, pvBack: S.pvBack, an: S.an })); } catch {}
 }
 // Phone back (Android swipe or button, iPhone edge swipe): closes a popup, else does what the screen's back button does.
 // One history entry stands for "somewhere to go back to"; on a main tab there is none, so back leaves the app.
-const backAct = () => stopScan ? stopScan : S.qr ? ACTS.qrno : S.leave ? ACTS.keep : S.del ? ACTS.delno : S.rej ? ACTS.rejno : S.rn ? ACTS.rnno : S.acct ? ACTS.acctno : S.screen === "hours" && S.hrs.sure ? ACTS.unsure
+const backAct = () => stopScan ? stopScan : S.qr ? ACTS.qrno : S.leave ? ACTS.keep : S.del ? ACTS.delno : S.rej ? ACTS.rejno : S.rn ? ACTS.rnno : S.acct ? ACTS.acctno : S.an.pop ? ACTS.anclose : S.screen === "hours" && S.hrs.sure ? ACTS.unsure
   : S.backTo ? ACTS.back : S.tab !== "add" ? () => toTab("add") : null; // like Android apps: other tabs go back to Distribute, then out
 // Leaving Edit entry or Edit event with changes asks first.
 const evKey = f => JSON.stringify([f.date, f.place_id, [...f.team].sort(), upiOf(f)]);
@@ -654,7 +803,7 @@ const scrolls = {}; // where each screen was scrolled when last left; back retur
 function go(screen, dir = screen === S.backTo ? "back" : "fwd") {
   if (stopScan && screen !== "add") stopScan();
   scrolls[S.screen] = scrollY;
-  S.screen = screen; S.qr = false; S.del = null; S.rej = null; S.acct = false; S.leave = null;
+  S.screen = screen; S.qr = false; S.del = null; S.rej = null; S.acct = false; S.leave = null; S.an.pop = null;
   if (pick) pick.more = false; // "More books" folds on leaving the screen
   const show = () => { render(); window.scrollTo(0, dir === "back" ? scrolls[screen] || 0 : 0); };
   if (!document.startViewTransition || still.matches) return show();
@@ -807,6 +956,22 @@ const ACTS = {
     S.rn = null; await load(); render(); toast("Renamed");
   },
   period: a => { S.period = a; render(); },
+  antab: a => { Object.assign(S.an, { tab: a, lang: "ENG", more: false, moreT: false }); render(); window.scrollTo(0, 0); },
+  anpop: k => { S.an.pop = k; render(); },
+  anclose: () => { S.an.pop = null; render(); },
+  anweek: a => { // "" = all dates; shows what we have, then reads it again: open events keep growing
+    Object.assign(S.an, { wk: a || null, pop: null, more: false, moreT: false, err: "" }); render(); fresh();
+  },
+  anmap: a => { S.an.map = !!a; S.an.more = false; render(); window.scrollTo(0, 0); },
+  psort: a => sortBy("psort", a),
+  plsort: a => sortBy("plsort", a),
+  anlang: a => { S.an.lang = a; S.an.more = false; render(); },
+  anall: k => { // opening: the rows appear where the button was; closing: the button stays under the finger, so the page doesn't jump
+    const btn = () => $("view").querySelector(`[data-act="anall"][data-arg="${k}"]`), y = btn().getBoundingClientRect().top;
+    S.an[k] = !S.an[k]; render();
+    if (!S.an[k]) window.scrollBy(0, btn().getBoundingClientRect().top - y);
+    btn().focus({ preventScroll: true });
+  },
   more: () => { pick.more = !pick.more; pick.seen = null; render(); },
   approve: async id => { await q(sb.rpc("approve", { p_person: +id })); await load(); render(); toast("Approved"); },
   reject: id => { S.rej = +id; render(); },
@@ -907,8 +1072,13 @@ async function scan() {
   }
 }
 
-// Admin Events shows what it has, then redraws with fresh data, so live events aren't stale.
+// Admin Events and Analytics show what they have, then redraw with fresh data.
 function fresh() {
+  if (S.screen === "stats") { // not awaited: other taps keep working on a slow connection
+    const draw = (err = "") => { S.an.err = err; if (S.screen === "stats") render(); };
+    S.an.err = "";
+    loadAn().then(() => draw(), e => { console.error(e); draw(errMsg(e)); });
+  }
   if (S.screen === "admin" && S.adminTab === "events")
     load().then(() => { if (S.screen === "admin" && S.adminTab === "events") render(); }).catch(console.error);
 }
@@ -963,9 +1133,11 @@ async function boot() {
   try { const k = JSON.parse(localStorage.getItem("add") || "{}"); if (k.me === ME && k.ev && k.ev === cur()?.id) S.add.qty = k.qty; } catch {}
   // A reload comes back to the same tab (and open past event); a screen holding a half-done form opens at its tab.
   let at = {}; try { at = JSON.parse(sessionStorage.getItem("at") || "{}"); } catch {}
-  if (at.me === ME && ["add", "past", "event", "admin"].includes(at.tab) && (at.tab !== "event" || cur()) && (at.tab !== "admin" || me.is_admin)) {
+  if (at.me === ME && ["add", "past", "event", "stats", "admin"].includes(at.tab) && (at.tab !== "event" || cur()) && (at.tab !== "admin" || me.is_admin) && (at.tab !== "stats" || TRIAL.includes(ME))) {
     Object.assign(S, { tab: at.tab, adminTab: at.adminTab, period: at.period, pv: at.pv, pvBack: at.pvBack });
-    return go(at.screen === "pastev" && evOf(at.pv) ? "pastev" : at.tab);
+    Object.assign(S.an, at.an);
+    go(at.screen === "pastev" && evOf(at.pv) ? "pastev" : at.tab);
+    return at.tab === "stats" && fresh();
   }
   S.tab = "add"; go("add");
 }
@@ -1011,7 +1183,8 @@ document.addEventListener("touchend", () => {
       const reg = await navigator.serviceWorker?.getRegistration(), was = reg?.active;
       await reg?.update().catch(() => {});
       if (reg && (reg.installing || reg.waiting || reg.active !== was)) return location.reload();
-      await load(); render();
+      await load(); if (S.screen === "stats") await loadAn();
+      render();
     } finally { ptrAt(0); }
   });
 });

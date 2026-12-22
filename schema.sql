@@ -291,6 +291,45 @@ begin
   update public.events set closed_at = coalesce(closed_at, now()), gist = nullif(trim(p_gist), '') where id = p_event;
 end $$;
 
+-- Analytics: totals of all events for everyone (the row rules hide other people's events, so this adds them up here and returns no event).
+-- p_from, p_to: the chosen week, null = all dates. "days" is always every date (weeks to choose from, and the charts).
+-- Open events count too, but they have no hours until they close, so they add nothing to a person's books or to per hour.
+-- Event hours (ph, rph): the longest volunteer's hours in each event. A person's books are an estimate: the event's books shared by hours.
+-- rn, rh, rph, rvh: books and hours for "per hour", without the events at 20 or more books per volunteer hour (bulk orders).
+create function public.analytics(p_from date default null, p_to date default null) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  with ev as (
+    select e.id, e.date, e.place_id, e.closed_at is not null as closed,
+           coalesce((select sum(l.qty) from public.entries n join public.entry_lines l on l.entry_id = n.id where n.event_id = e.id), 0) as n,
+           v.ph, v.vh, v.people
+    from public.events e
+    cross join lateral (select coalesce(max(hours), 0) as ph, coalesce(sum(hours), 0) as vh, count(*) as people
+                        from public.event_volunteers where event_id = e.id) v
+    where (select private.me()) is not null
+  ), sel as (
+    select *, closed and n < 20 * vh as ok from ev where (p_from is null or date >= p_from) and (p_to is null or date <= p_to)
+  )
+  select jsonb_build_object(
+    'days', (select coalesce(jsonb_agg(jsonb_build_object('d', d.date, 'n', d.n) order by d.date), '[]')
+             from (select date, sum(n) as n from ev group by date) d),
+    'events', (select count(*) from sel),
+    'people', (select coalesce(jsonb_agg(to_jsonb(x)), '[]') from (
+        select p.id, p.name, sum(coalesce(v.hours, 0)) as h,
+               coalesce(round(sum(case when s.vh > 0 then s.n * coalesce(v.hours, 0) / s.vh else s.n / s.people end) filter (where s.closed), 2), 0) as n,
+               coalesce(sum(v.hours) filter (where s.ok), 0) as rh,
+               coalesce(round(sum(s.n * v.hours / s.vh) filter (where s.ok), 2), 0) as rn
+        from sel s join public.event_volunteers v on v.event_id = s.id join public.people p on p.id = v.person_id
+        where p.approved group by p.id) x),
+    'places', (select coalesce(jsonb_agg(to_jsonb(x)), '[]') from (
+        select p.id, p.name, sum(s.ph) as ph, sum(s.vh) as vh, sum(s.n) as n,
+               coalesce(sum(s.ph) filter (where s.ok), 0) as rph, coalesce(sum(s.vh) filter (where s.ok), 0) as rvh,
+               coalesce(sum(s.n) filter (where s.ok), 0) as rn
+        from sel s join public.places p on p.id = s.place_id group by p.id) x),
+    'books', (select coalesce(jsonb_agg(to_jsonb(x)), '[]') from (
+        select l.book_id as id, sum(l.qty) as n, sum(l.qty * l.price) as amt
+        from sel s join public.entries e on e.event_id = s.id join public.entry_lines l on l.entry_id = e.id group by l.book_id) x))
+$$;
+
 -- Audit: every insert, update and delete, cascades included ---------------------
 
 create function private.audit() returns trigger
@@ -333,4 +372,5 @@ grant execute on function public.my_person(), public.sign_up(text, text),
                           public.start_event(date, bigint, bigint[]),
                           public.update_event(bigint, date, bigint, bigint[]),
                           public.save_entry(bigint, jsonb, bigint),
-                          public.close_event(bigint, jsonb, text) to authenticated;
+                          public.close_event(bigint, jsonb, text),
+                          public.analytics(date, date) to authenticated;

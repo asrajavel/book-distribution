@@ -27,7 +27,7 @@ The books are the temple's list (WYBM2026 sheet), with prices and extra titles f
 - **Entry:** books and quantities only, inside an event. Price comes from the book.
 - Only the volunteer who started the event (the host) records its entries and edits it.
   The host is marked wherever the event's volunteers are listed.
-- **Tabs:** Distribute, Current event, Past events (plus Admin for admins).
+- **Tabs:** Distribute, Current event, Past events, Analytics (plus Admin for admins).
   Current event is greyed out while there is no open event.
 - **Books:** a title in a language (Bhagavad Gita in Tamil, English, Hindi, Kannada, ...).
   Each has one fixed price and a kind: Common, Rare or Kids. No points.
@@ -84,7 +84,23 @@ The books are the temple's list (WYBM2026 sheet), with prices and extra titles f
 - Location is read only on Start event (today's date) and New location, asked at that moment.
   Denied: most recently used first, and the map starts at the city.
 
-## 3. Admin
+## 3. Analytics (everyone)
+
+- **On trial:** the tab shows only for two people (`TRIAL` in `app.js`). To open it to everyone, remove that, and add to `privacy.html`: "Your name, hours and book totals are visible to the other volunteers."
+- Totals of all events. Books of open events count straight away; hours, per hour and a person's books wait until the event is closed (People shows "–" until then). Never a single event's details. Added up by one database function, because the row rules hide other people's events.
+- One date button for every screen: All dates, Today, or a week, "Week 52 (21 – 27 Dec)" (calendar week numbers, Monday to Sunday).
+- **Event hours:** the longest volunteer's hours in an event (8 h and 4 h: 8 event hours, 12 volunteer hours).
+- **A person's books** are an estimate, the event's books shared by hours, shown with "~" and a note that opens the explanation.
+- **Per hour** (books per hour) shows "–" for a person under 30 hours (10 in a week) and for a place under 3. For a place it is per event hour.
+  Events with 20 or more books per volunteer hour (bulk orders) are left out of it, but count in every total.
+- **Summary:** books, value of books (at the price on the day of sale) and volunteer hours come first; below them distinct volunteers, distinct places and event hours; then a chart by week (tap a week to choose it), or by day in a week.
+- **People** and **Places:** ranked lists with fixed columns Hours, Books, Per hour; the headings sort, and the bar follows the sorted one.
+  Your own row is repeated on top of People.
+- **Places** has a List / Map switch: the Admin map (a circle per place, larger for more books; tap for its name) for the chosen dates.
+- **Books:** by language (pie: KIDS, KAN, ENG, TEL, Other), by title (all its languages together, no kids books), and Top books per language with covers.
+- Lists show 10, then Show all / Show less.
+
+## 4. Admin
 
 - **Admin tab (admins only):** Map, People (requests at the top with Approve / Reject; a count badge
   on the Admin tab while any wait; then everyone with phone and email, tagged Admin or Guest), Places, and Events: open events under "Live now" at the top, then every closed event by everyone, newest first,
@@ -98,15 +114,15 @@ The books are the temple's list (WYBM2026 sheet), with prices and extra titles f
   Only admins rename. The pin can't be moved.
 - **Map:** a circle per place, larger for more books, with period filter
   (today, this week, all) above the map; the map fills the rest of the screen. The real app uses the city's actual map.
-- Apart from admins, nobody sees events they were not on. Others don't see an event while it is open.
+- Apart from admins, nobody sees events they were not on (only the totals in Analytics). Others don't see an event while it is open.
 - Events show as date · place everywhere.
 - Past events and Admin Events are grouped by month, newest first, under a "December 2026" heading.
 
-## 4. Decided against, for now
+## 5. Decided against, for now
 
 - Approval or confirmation of entries.
 - Offline sync (past-date entry covers bad network).
-- Teams, Stats tab and marathons.
+- Teams and marathons.
 - Recording entries by other volunteers on the event.
 - Duplicate-entry warning.
 - Vibration on taps and scans (didn't work on Android; iPhone web apps can't).
@@ -117,7 +133,7 @@ The books are the temple's list (WYBM2026 sheet), with prices and extra titles f
 - Storing the volunteer's GPS point on each entry or event, and tracking in the background.
 - Play Store, App Store and sideloaded APKs (the installed web app covers Android and iPhone).
 
-## 5. Open points
+## 6. Open points
 
 - Full names of SP SKC and the titles added from the price sheet (guessed from its short names). Kannada HKC has no price, so it isn't loaded.
   Not loaded from the price sheet: "Tam - Chaitanya Charitamruta" at 200 (single book or set?).
@@ -130,7 +146,7 @@ The books are the temple's list (WYBM2026 sheet), with prices and extra titles f
   blocked (steps to allow it in Chrome or iPhone settings; the app can't ask again), phone location off, or timed out (try again).
   The browser's own permission prompt stays as the first ask.
 
-## 6. Planned build
+## 7. Planned build
 
 - Mobile-first installable web app (PWA). Shared as a link and QR code in the volunteers' group.
   Android: Install from Chrome. iPhone: Safari, Share, Add to Home Screen; install before signing in.
