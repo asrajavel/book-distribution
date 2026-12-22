@@ -503,14 +503,16 @@ const VIEWS = {
 };
 
 // ---------- maps ----------
-let map = null;
+let map = null, circles = null; // circles: the Admin map's layer, null on the other maps
 const MAPPIN = c => `<svg class="${c}" viewBox="0 0 24 32" aria-hidden="true"><path d="M12 31s10-9.500 10-18A10 10 0 0 0 2 13c0 8.500 10 18 10 18z"/><circle cx="12" cy="12.500" r="4"/></svg>`;
 function mountMap() {
-  if (map) { map.remove(); map = null; }
   const el = document.getElementById("map");
+  if (circles && el && S.screen === "admin" && S.adminTab === "map") { // still on the Admin map: keep it (its tiles, place and zoom), redraw only the circles
+    el.replaceWith(map.getContainer()); return drawCircles();
+  }
+  if (map) { map.remove(); map = circles = null; }
   if (!el) return;
-  const accent = getComputedStyle(el).getPropertyValue("--accent").trim();
-  map = L.map(el, { zoomControl: false, attributionControl: false });
+  map = L.map(el, { zoomControl: false, attributionControl: false, renderer: L.svg({ padding: 1 }) }); // circles drawn a full screen past each edge, so a drag does not show them cut
   L.control.attribution({ prefix: false }).addTo(map); // credits only (the data's licence needs them), no "Leaflet"
   const ro = new ResizeObserver(() => map.invalidateSize()); // the map measures itself before the layout settles
   ro.observe(el); map.on("unload", () => ro.disconnect());
@@ -540,6 +542,13 @@ function mountMap() {
     map.locate({ watch: true, enableHighAccuracy: true });
     return;
   }
+  circles = L.layerGroup().addTo(map);
+  map.on("zoomend", () => circles.shrink?.());
+  drawCircles();
+}
+function drawCircles() { // books per place in the chosen period; the map moves to fit them only when the period changes
+  const el = map.getContainer(), accent = getComputedStyle(el).getPropertyValue("--accent").trim();
+  circles.clearLayers();
   const from = ago(PERIODS[S.period][1]), by = new Map();
   D.events.filter(e => e.date >= from).forEach(e => by.set(e.place_id, (by.get(e.place_id) || 0) + tot(evLines(e)).n));
   const max = Math.max(1, ...by.values()), pts = [], dots = [];
@@ -549,14 +558,18 @@ function mountMap() {
     dots.push([L.circleMarker([p.lat, p.lng], { radius: r, color: accent, weight: 1.5, fillOpacity: .28 })
       .bindTooltip(`${n}`, { permanent: true, direction: "center", className: "n" })
       .bindPopup(`<div class="usep"><b>${esc(p.name)}</b></div>`, { closeButton: false, maxWidth: 260, autoPanPadding: [12, 60] })
-      .on("popupopen", e => e.popup.setLatLng([p.lat, p.lng])).addTo(map), r]); // Leaflet opens a circle's popup where it was tapped: point it at the centre
+      .on("popupopen", e => e.popup.setLatLng([p.lat, p.lng])).addTo(circles), r]); // Leaflet opens a circle's popup where it was tapped: point it at the centre
     pts.push([p.lat, p.lng]);
   });
-  map.on("zoomend", () => { // zoomed out past the city: hide numbers (nearby places overlap) and shrink circles to dots
+  circles.shrink = () => { // zoomed out past the city: hide numbers (nearby places overlap) and shrink circles to dots
     const z = map.getZoom(); el.classList.toggle("far", z < 11);
     dots.forEach(([c, r]) => c.setRadius(Math.max(3, r * Math.min(1, 1.4 ** (z - 11)))));
-  });
-  if (pts.length) map.fitBounds(pts, { padding: [40, 40], maxZoom: 16 }); else map.setView(cityStart(), 12);
+  };
+  if (circles.period !== S.period) {
+    circles.period = S.period;
+    if (pts.length) map.fitBounds(pts, { padding: [40, 40], maxZoom: 16, animate: !still.matches }); else map.setView(cityStart(), 12);
+  }
+  circles.shrink();
 }
 const cityStart = () => D.places.length ? [D.places.reduce((s, p) => s + p.lat, 0) / D.places.length, D.places.reduce((s, p) => s + p.lng, 0) / D.places.length] : CITY;
 
