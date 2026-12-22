@@ -68,6 +68,7 @@ The books are the temple's list (WYBM2026 sheet), with prices and extra titles f
   A reload comes back to the same tab (and open past event); a screen with a form in progress opens at its tab. Not on the scan screen, map or popups.
   Leaving Edit entry or Edit event with changes asks "Discard changes?".
 - Slow saves show "Saving…"; no network shows "No internet. Try again."
+- Everything tappable shows a pressed state at once; no browser tap flash. + / − changes only its own row and the totals.
 - Motion (off with the phone's reduce-motion setting): deeper screens slide in from the right and back slides them out,
   tabs fade and a bar above the tabs slides to the chosen one; the selected book tag's pill slides to the tapped tag; popups and the toast rise in; buttons shrink when pressed; a count bumps on + / −; a just-saved entry is highlighted once.
 - **Delete** (host): "Delete entry" or "Delete event" in the bottom bar of Edit entry and Edit event,
@@ -108,6 +109,7 @@ The books are the temple's list (WYBM2026 sheet), with prices and extra titles f
 - Teams, Stats tab and marathons.
 - Recording entries by other volunteers on the event.
 - Duplicate-entry warning.
+- Vibration on taps and scans (didn't work on Android; iPhone web apps can't).
 - Checks across events (a volunteer on someone's open event can still start their own, or be on two at once).
 - Google Places lookup for place names.
 - A RARE tag with a language dropdown per book (rare books stay under "More books").

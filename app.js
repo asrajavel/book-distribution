@@ -223,12 +223,10 @@ function matches(name, q) {
   const nw = name.split(" "), ini = nw.filter(w => w !== "of" && w !== "and").map(w => w[0]).join("");
   return !q || name.includes(q) || q.split(" ").every((w, i) => nw[i] && nw[i].startsWith(w)) || ini.startsWith(q.replace(/ /g, ""));
 }
+const chipIn = (p, t) => { const n = tagCount(p, t); return t + (n ? `<b>${n}</b>` : ""); };
 function picker(p) {
   pick = p;
-  const chips = tags().map(t => {
-    const n = tagCount(p, t);
-    return `<button class="chip" type="button" data-lang="${t}" aria-pressed="${t === p.lang}">${t}${n ? `<b>${n}</b>` : ""}</button>`;
-  }).join("");
+  const chips = tags().map(t => `<button class="chip" type="button" data-lang="${t}" aria-pressed="${t === p.lang}">${chipIn(p, t)}</button>`).join("");
   const search = `<label class="field" aria-label="Search books">${ICON.search}<input id="pick-q" type="search" placeholder="Search books" data-bind="q" value="${esc(p.q)}"></label>`;
   return `<div class="pickhead">${search}
     <div class="chips" role="group" aria-label="Books"><i class="cind" aria-hidden="true"></i>${chips}</div></div><div id="pick-list">${pickRows(p)}</div>`;
@@ -251,6 +249,10 @@ function bookRow(p, b) {
 // The order of the common books in every language (which books are common is the kind column).
 const MAIN = ["BG", "Krsna", "SSR", "JOSD", "SB 1", "RV", "IQ EQ SQ", "BBD", "PQPA", "SC"];
 // A language shows its common books, then rare ones folded under "More books" (search shows them too). KIDS shows kids books A to Z.
+const moreIn = p => {
+  const n = Object.entries(p.qty).reduce((s, [id, k]) => s + (BOOK(+id).kind === "rare" && inTag(BOOK(+id), p.lang) ? k : 0), 0);
+  return (p.more ? "Fewer books" : "More books") + (n ? ` · ${n}` : "");
+};
 function pickRows(p) {
   const q = p.q || "", hit = b => matches(b.name, q) || matches(b.short_name || "", q);
   const here = D.books.filter(b => inTag(b, p.lang) && hit(b));
@@ -258,10 +260,9 @@ function pickRows(p) {
   const at = b => MAIN.indexOf(b.short_name);
   const main = here.filter(b => b.kind !== "rare").sort((a, b) => p.lang === "KIDS" ? label(a).localeCompare(label(b)) : at(a) - at(b)), rare = here.filter(b => b.kind === "rare").sort((a, b) => label(a).localeCompare(label(b)));
   if (!here.length) return `<ul class="list pick"><li class="empty">No book found</li></ul>`;
-  const n =Object.entries(p.qty).reduce((s, [id, k]) => s + (BOOK(+id).kind === "rare" && inTag(BOOK(+id), p.lang) ? k : 0), 0);
   const ul = bs => bs.length ? `<ul class="list pick">${bs.map(b => bookRow(p, b)).join("")}</ul>` : "";
   return ul(q ? [...main, ...rare] : main) + (!rare.length || q ? "" :
-    `<button class="link" type="button" data-act="more" aria-expanded="${!!p.more}" style="width:100%">${p.more ? "Fewer books" : "More books"}${n ? ` · ${n}` : ""}</button>`
+    `<button class="link" type="button" data-act="more" aria-expanded="${!!p.more}" style="width:100%">${moreIn(p)}</button>`
     + ul(p.more ? rare : keepRare(p, rare)));
 }
 // Folded, the rare books already entered stay listed under "More books", and stay until the fold or tag changes (no row vanishes at 0).
@@ -271,9 +272,26 @@ function keepRare(p, rare) {
   return kept;
 }
 
+// + or − changes only its own row and the counts and total that include it: no redraw, so covers don't blink and a quick second tap isn't lost.
+function setCount(row, id) {
+  const n = pick.qty[id] || 0, out = row.querySelector("output"), chip = $("view").querySelector('.chip[aria-pressed="true"]');
+  row.classList.toggle("on", !!n);
+  row.querySelector('[data-d="-1"]').disabled = !n;
+  out.textContent = n;
+  out.classList.remove("bump"); void out.offsetWidth; out.classList.add("bump"); // restart it on every tap
+  if (chip) { // its badge can change its width: the pill behind it follows
+    chip.innerHTML = chipIn(pick, pick.lang);
+    chip.parentElement.querySelector(".cind").style.cssText = `left:${chip.offsetLeft}px;width:${chip.offsetWidth}px`;
+  }
+  const more = $("view").querySelector('[data-act="more"]'); if (more) more.textContent = moreIn(pick);
+  $("bottom").querySelector(".total").innerHTML = totalIn(tot(pickLines(pick.qty)));
+  keepAdd();
+}
+
 // ---------- shared pieces ----------
+const totalIn = t => `<strong>${booksN(t.n)}</strong><span class="muted">${rupees(t.amt)}</span>`;
 const totalBar = (t, label = "Save", act = "save", pre = "") =>
-  `<div class="bar"><div class="total num"><strong>${booksN(t.n)}</strong><span class="muted">${rupees(t.amt)}</span></div>
+  `<div class="bar"><div class="total num">${totalIn(t)}</div>
     ${pre}${label ? `<button class="btn" type="button" data-act="${act}">${label}</button>` : ""}</div>`;
 const saveBar = (label = "Save", pre = "") => `<div class="bar">${pre}<button class="btn wide" type="button" data-act="save">${label}</button></div>`;
 // Pilot: Save saves the sale, then a UPI event shows its QR with the amount filled in, full screen, for the buyer to scan; Close returns.
@@ -545,6 +563,8 @@ const cityStart = () => D.places.length ? [D.places.reduce((s, p) => s + p.lat, 
 // ---------- render ----------
 const $ = id => /** @type {any} */ (document.getElementById(id));
 let lastTi = -1;
+// Unsaved Distribute counts survive the phone closing the app (e.g. while taking a UPI payment).
+const keepAdd = () => { try { if (D.me) localStorage.setItem("add", JSON.stringify({ me: ME, ev: cur()?.id, qty: S.add.qty })); } catch {} };
 function render() {
   const v = VIEWS[S.screen]();
   const head = v.bare ? "" : `<header class="top">
@@ -591,8 +611,7 @@ function render() {
   const list = $("view").querySelector(".scanlist"); if (list && listAt) list.scrollTop = listAt;
   mountMap();
   syncBack();
-  // Unsaved Distribute counts survive the phone closing the app (e.g. while taking a UPI payment).
-  try { if (D.me) localStorage.setItem("add", JSON.stringify({ me: ME, ev: cur()?.id, qty: S.add.qty })); } catch {}
+  keepAdd();
   try { if (D.me) sessionStorage.setItem("at", JSON.stringify({ me: ME, tab: S.tab, screen: S.screen, adminTab: S.adminTab, period: S.period, pv: S.pv, pvBack: S.pvBack })); } catch {}
 }
 // Phone back (Android swipe or button, iPhone edge swipe): closes a popup, else does what the screen's back button does.
@@ -756,7 +775,7 @@ const ACTS = {
     S.hrs = { ev: ev.id, back: "event", gist: "", h: Object.fromEntries(ev.team.map(u => [u, h])) }; go("hours");
   },
   unsure: () => { S.hrs.sure = false; render(); },
-  hr: a => { const [u, d] = a.split(","); S.hrs.sure = false; S.hrs.h[u] = Math.max(0, (Number(S.hrs.h[u]) || 0) + Number(d) * 0.5); render(); },
+  hr: a => { const [u, d] = a.split(","); S.hrs.sure = false; S.hrs.h[u] = Math.max(0, (Number(S.hrs.h[u]) || 0) + Number(d) * 0.5); $("view").querySelector(`.hrs[data-u="${u}"]`).value = hr(S.hrs.h[u]); },
   hours: () => { const ev = evOf(S.pv); S.hrs = { ev: ev.id, back: "pastev", gist: ev.gist || "", h: { ...ev.hours } }; go("hours"); },
   atab: a => { S.adminTab = a; render(); fresh(); },
   rename: id => { S.rn = { id: +id, name: D.places.find(p => p.id === +id).name }; render(); const i = $("rn-name"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); },
@@ -898,8 +917,8 @@ document.addEventListener("click", e => {
     pick.qty[k] = Math.max(0, (pick.qty[k] || 0) + Number(b.dataset.d));
     if (!pick.qty[k]) delete pick.qty[k];
     else if (pick === S.add && !scanOrder.includes(+k)) scanOrder.push(+k); // + Manual adds go to the bottom of the pilot's list too
-    render();
-    document.querySelector(`[data-id="${k}"][data-d="1"]`)?.previousElementSibling?.classList.add("bump");
+    if (S.screen === "add" && !pick.qty[k]) render(); // taken down to 0: off the scanned list
+    else setCount(b.closest(".row"), k);
   } else if (a) run(ACTS[a.dataset.act], a.dataset.arg, a);
 });
 document.addEventListener("input", e => { // keep typed values without redrawing the screen

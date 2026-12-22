@@ -29,6 +29,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 html, body { height: 100%; }
 html { overflow-y: scroll; } /* always reserve the scrollbar so short and long screens are the same width */
+html { -webkit-tap-highlight-color: transparent; } /* no browser flash on a tap: pressed states are at the end of these styles */
 html { overscroll-behavior-y: contain; } /* no browser pull-to-refresh (a full reload): the app has its own, in app.js */
 .ptr { position: fixed; top: -44px; left: 50%; z-index: 20; width: 40px; height: 40px; margin-left: -20px; border-radius: 50%;
   display: grid; place-items: center; background: var(--surface); color: var(--muted); box-shadow: 0 2px 8px rgb(0 0 0 / .3);
@@ -219,7 +220,6 @@ h2 { margin: 8px 0 -4px; font-size: 14px; font-weight: 600; color: var(--muted);
 }
 @media (prefers-reduced-motion: no-preference) {
   .step button:active, .btn:active { transform: scale(.95); }
-  .round, .chip, .tabs button { transition: transform .1s ease-out; }
   .round:active, .chip:active, .tabs button:active { transform: scale(.9); }
   /* Screens: deeper slides in from the right, back slides out, tabs cross-fade. The tab bar and toast stay put. */
   .tabs { view-transition-name: tabs; }
@@ -378,6 +378,16 @@ h2 { margin: 8px 0 -4px; font-size: 14px; font-weight: 600; color: var(--muted);
 @media (prefers-reduced-motion: no-preference) {
   .std .step output { transition: background-color .15s ease-out, color .15s ease-out; }
 }
+
+/* pressed: darkens at once under the finger, fades back on release */
+.std :is(.btn, .round, .link, .hlink, .camgo, .install button, .step button, .seg button, .chip, .tabs button, .list button.row, .evf label.row) {
+  transition: background-color .25s, filter .25s, opacity .25s, transform .1s ease-out; }
+.std :is(.btn, .round, .link, .hlink, .camgo, .install button, .step button, .seg button, .chip, .tabs button, .list button.row, .evf label.row):active { transition-duration: 0s, 0s, 0s, .1s; }
+.std .btn:active:not(:disabled) { filter: brightness(.88); }
+.std .round:active:not(.camtorch), .std .camgo:active, .std .evf label.row:active { background: var(--fill); }
+.std .top .round:active { filter: brightness(.88); }
+.std .step button:active:not(:disabled) { background: var(--accent-soft); }
+.std :is(.link, .hlink, .install button, .seg button, .chip, .tabs button):active:not(:disabled) { opacity: .5; }
 
 /* real app additions */
 .map .lmap { height: 340px; }
