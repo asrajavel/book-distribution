@@ -86,7 +86,7 @@ The books are the temple's list (WYBM2026 sheet), with prices and extra titles f
 
 ## 3. Analytics (everyone)
 
-- **On trial:** the tab shows only for two people (`TRIAL` in `app.js`). To open it to everyone, remove that, and add to `privacy.html`: "Your name, hours and book totals are visible to the other volunteers."
+- **On trial:** the tab shows only for a few people (`TRIAL` in `app.js`). To open it to everyone, remove that, and add to `privacy.html`: "Your name, hours and book totals are visible to the other volunteers."
 - Totals of all events. Books of open events count straight away; hours, per hour and a person's books wait until the event is closed (People shows "–" until then). Never a single event's details. Added up by one database function, because the row rules hide other people's events.
 - One date button for every screen: All dates, Today, or a week, "Week 52 (21 – 27 Dec)" (calendar week numbers, Monday to Sunday).
 - **Event hours:** the longest volunteer's hours in an event (8 h and 4 h: 8 event hours, 12 volunteer hours).

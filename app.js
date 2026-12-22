@@ -408,7 +408,7 @@ function installHint() { // in a browser tab only
 
 // ---------- analytics ----------
 // Totals of all events, added up by the database (public.analytics): the row rules hide other people's events from the app.
-const TRIAL = [8, 38]; // people ids who see the tab while it is tried out; only hidden in the app, the database answers everyone approved
+const TRIAL = [8, 38, 75, 76]; // people ids who see the tab while it is tried out; only hidden in the app, the database answers everyone approved
 const AN = {}; let DAYS = []; // answers by week (its Monday, "today" or "all"), and books per day over all dates
 async function loadAn(wk = S.an.wk) {
   const k = wk || "all";
