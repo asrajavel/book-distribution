@@ -208,7 +208,7 @@ function startForm() { // the Start event form; reads the location once for toda
 }
 
 // ---------- book picker ----------
-const LANG_ORDER = ["ENG", "TAM", "HIN", "KAN", "TEL"];
+const LANG_ORDER = ["ENG", "KAN", "TEL", "HIN", "TAM", "ORI", "MAL"]; // by books sold, Dec 2026
 const tags = () => {
   const langs = [...new Set(D.books.filter(b => b.kind !== "kids").map(b => b.language))]
     .sort((a, b) => ((LANG_ORDER.indexOf(a) + 1) || 99) - ((LANG_ORDER.indexOf(b) + 1) || 99) || a.localeCompare(b));

@@ -42,7 +42,7 @@ The books are the temple's list (WYBM2026 sheet), with prices and extra titles f
 - **Distribute, no open event:** Start event form. Date (defaults to today, can be any past date),
   place (see Places), volunteers (search and tap to add; added ones move up as chips with ×; the host is always on it).
 - **Distribute, event open** ("Book distribution") must be fast on a phone:
-  - One tag row, scrolls sideways: ENG, KIDS, TAM, HIN, KAN, TEL, then the other languages A to Z. ENG is selected by default.
+  - One tag row, scrolls sideways: ENG, KIDS, KAN, TEL, HIN, TAM, ORI, MAL, then the other languages A to Z. ENG is selected by default.
   - A language tag shows the common books in that language, then the rare books
     folded under "More books" in A to Z order (shows how many are entered). Search also finds rare books.
     Folded, the rare books already entered stay listed under it. The tag row keeps its sideways scroll.
