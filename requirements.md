@@ -34,9 +34,9 @@ The books are the temple's list (WYBM2026 sheet), with prices and extra titles f
   Most have the code on the temple's price sticker (FG00805), from the BM 2026 price sheet.
   Common books, in this order, in every language that has them: BG, Krsna, SSR, JOSD, SB 1, RV, IQ EQ SQ, BBD, PQPA, SC.
   Kids books are A to Z.
-  Kids books (mostly coloring books) are English only.
+  Kids books (mostly coloring books) are English only; their language is stored and shown as KIDS.
 - Books show by short name (BG, Krsna, SSR, Iso), else the full name; search also matches the full name,
-  with the language as a muted 3-letter code (ENG).
+  with the language as a muted 3-letter code (ENG), or KIDS.
 - Each title has one cover for all its languages (`covers/`, named after the book); sets show the stacked volumes.
   Titles without a known cover show a grey slot.
 - **Distribute, no open event:** Start event form. Date (defaults to today, can be any past date),
@@ -121,8 +121,8 @@ The books are the temple's list (WYBM2026 sheet), with prices and extra titles f
 
 - Full names of SP SKC and the titles added from the price sheet (guessed from its short names). Kannada HKC has no price, so it isn't loaded.
   Not loaded from the price sheet: "Tam - Chaitanya Charitamruta" at 200 (single book or set?).
-- No cover yet: SP SKC, Sri Chaitanya Sambhrama, Chaitanya Mahaprabhu (TEL), and kids Gopa Krishna, Gokula Nanda Krishna,
-  Radha and Krishna (none on mayapur.store or vcgifts.in either; Dasavatara, Govinda Krishna, Krishna Lila are photos of our copies).
+- No cover yet: SP SKC, Sri Chaitanya Sambhrama, Chaitanya Mahaprabhu (TEL), and kids Gokula Nanda Krishna
+  (none on mayapur.store or vcgifts.in either; Dasavatara, Govinda Krishna, Krishna Lila, Gopa Krishna, Radha and Krishna are photos of our copies).
   From the price sheet (not on prabhupadabookstore.com): A Friend to All, Life Story of SP, SP Brief Life Sketch, Sri Chaitanya SKC and the three Krishna SKC books,
   Mahasadhaka Avalokana, Bengali Ekadashi Mahatmya, Gita Mahatmya, Geeta Gyan, Lord Caitanya in Five Features, Preaching Is the Essence.
 - The city the map starts at when location is denied and no place is saved (`CITY` in app.js, a placeholder).

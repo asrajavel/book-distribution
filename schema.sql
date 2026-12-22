@@ -26,12 +26,12 @@ create table books (
   id          bigint generated always as identity primary key,
   name        text not null,
   short_name  text,
-  language    text not null check (language ~ '^[A-Z]{3}$'),
+  language    text not null check (language ~ '^([A-Z]{3}|KIDS)$'),
   kind        text not null check (kind in ('common', 'rare', 'kids')),
   price       int not null check (price >= 0),                       -- whole rupees
   code        text unique check (code ~ '^FG[0-9]+$'),             -- the temple's price-sticker barcode
   unique (name, language),
-  check (kind <> 'kids' or language = 'ENG')
+  check ((kind = 'kids') = (language = 'KIDS'))
 );
 
 create table places (
