@@ -417,11 +417,11 @@ async function loadAn(wk = S.an.wk) {
 }
 // Per hour uses rn, rh, rph: public.analytics leaves the events at 20 or more books per volunteer hour out of them.
 const BOOKMAP = `<div class="map fill"><div class="lmap" id="map" role="img" aria-label="Books distributed by place"></div></div>`;
-const MIN_H = 3, MIN_ALL = 30, MIN_WK = 10; // hours needed before a per-hour number is shown: a place; a person over all dates, and in a week
+const MIN_ALL = 30, MIN_WK = 10, PMIN_ALL = 10, PMIN_WK = 5; // hours needed before a per-hour number is shown, over all dates and in a week: a person; a place
 const sum = (xs, f) => xs.reduce((t, x) => t + f(x), 0);
 const n0 = n => Math.round(n).toLocaleString("en-IN");
 const n1 = n => n.toLocaleString("en-IN", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const rate = (n, h, enough = h, min = MIN_H) => !h || enough < min ? -1 : n / h; // -1: too few hours, shown as –
+const rate = (n, h, enough, min) => !h || enough < min ? -1 : n / h; // -1: too few hours, shown as –
 // Weeks run Monday to Sunday, numbered as in the calendar (ISO: the week belongs to its Thursday's year).
 const plus = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
 const monday = d => plus(d, -((new Date(d).getUTCDay() + 6) % 7));
@@ -486,7 +486,7 @@ const ANVIEWS = { // each draws one answer of public.analytics
       a.people.find(p => p.id === ME));
   },
   places: a => `<div class="seg" role="group" aria-label="View"><i class="cind" aria-hidden="true"></i>${[["", "List"], ["1", "Map"]].map(([k, l]) =>
-      `<button type="button" data-act="anmap" data-arg="${k}" aria-pressed="${!!k === S.an.map}">${l}</button>`).join("")}</div>` + (S.an.map ? BOOKMAP : ranking(a.places, "plsort", ["place", "places"], [["h", "Hours", p => p.ph, n1], ["n", "Books", p => p.n, n0], ["r", "Per hour", p => rate(p.rn, p.rph), n1]].filter(c => c[0] === "n" || !isToday()))),
+      `<button type="button" data-act="anmap" data-arg="${k}" aria-pressed="${!!k === S.an.map}">${l}</button>`).join("")}</div>` + (S.an.map ? BOOKMAP : ranking(a.places, "plsort", ["place", "places"], [["h", "Hours", p => p.ph, n1], ["n", "Books", p => p.n, n0], ["r", "Per hour", p => rate(p.rn, p.rph, p.ph, S.an.wk ? PMIN_WK : PMIN_ALL), n1]].filter(c => c[0] === "n" || !isToday()))),
   books: a => {
     const rows = a.books.map(x => ({ n: x.n, b: BOOK(x.id) })).filter(x => x.b).sort((x, y) => y.n - x.n), all = sum(rows, x => x.n);
     if (!all) return EMPTY("No books");

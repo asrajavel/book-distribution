@@ -91,7 +91,7 @@ The books are the temple's list (WYBM2026 sheet), with prices and extra titles f
 - One date button for every screen: All dates, Today, or a week, "Week 52 (21 – 27 Dec)" (calendar week numbers, Monday to Sunday).
 - **Event hours:** the longest volunteer's hours in an event (8 h and 4 h: 8 event hours, 12 volunteer hours).
 - **A person's books** are an estimate, the event's books shared by hours, shown with "~" and a note that opens the explanation.
-- **Per hour** (books per hour) shows "–" for a person under 30 hours (10 in a week) and for a place under 3. For a place it is per event hour.
+- **Per hour** (books per hour) shows "–" for a person under 30 hours (10 in a week) and for a place under 10 (5 in a week). For a place it is per event hour.
   Events with 20 or more books per volunteer hour (bulk orders) are left out of it, but count in every total.
 - **Summary:** books, value of books (at the price on the day of sale) and volunteer hours come first; below them distinct volunteers, distinct places and event hours; then a chart by week (tap a week to choose it), or by day in a week.
 - **People** and **Places:** ranked lists with fixed columns Hours, Books, Per hour; the headings sort, and the bar follows the sorted one.
